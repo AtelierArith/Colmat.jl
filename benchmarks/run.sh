@@ -173,6 +173,7 @@ run_one() {
         pureblas) envkv+=(PUREBLAS_MT_ALL_THREADS=1) ;;
     esac
     if [[ "$AFFINITY" == 1 ]]; then
+        envkv+=(COLMAT_BENCH_AFFINITY_MASK="$mask")
         if ! taskset -c "$mask" env "${envkv[@]}" \
             "$JULIA" --startup-file=no -t "$julia_threads" --project="$BENCH" "$BENCH/run.jl" \
             >"$log" 2>&1; then
@@ -180,6 +181,7 @@ run_one() {
             return 1
         fi
     else
+        envkv+=(COLMAT_BENCH_AFFINITY_MASK="")
         if ! env "${envkv[@]}" \
             "$JULIA" --startup-file=no -t "$julia_threads" --project="$BENCH" "$BENCH/run.jl" \
             >"$log" 2>&1; then
