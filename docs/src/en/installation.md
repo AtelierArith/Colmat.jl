@@ -3,12 +3,13 @@
 ## Requirements
 
 - Julia 1.13.
-- Rust 1.89 or later and Cargo.
 - Git.
-- A network connection for the initial download of the Rust source and Cargo dependencies.
+- A network connection for the initial download of build dependencies.
 
-Also install the development tools for your OS that Rust compilation requires.
-The current CI configuration targets Linux and macOS.
+Install the system development tools needed for linking native code. CI covers Linux
+and macOS. The build uses Cargo from your `PATH` when available, which must use Rust
+1.89 or later. Otherwise [RustToolChain.jl](https://github.com/AtelierArith/RustToolChain.jl)
+provides the Rust toolchain on supported platforms.
 
 ## Building from the repository
 

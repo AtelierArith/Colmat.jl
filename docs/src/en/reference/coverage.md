@@ -14,12 +14,13 @@ registered targets is documented in [Measured Julia API mapping](@ref).
 
 The same shared library provides LP64 (32-bit integers) and ILP64 (64-bit integers).
 LP64 Fortran symbols are exposed as `dgemm_` and ILP64 ones as `dgemm_64_`, for example.
-LBT forwards to the entry point matching Julia's integer ABI.
+The caller selects the ABI through the symbol it calls. Julia's `LinearAlgebra` uses
+the ABI that matches `LinearAlgebra.BlasInt`.
 The element precision and the width of integer arguments are independent.
 
 ## Provided routines
 
-This list is based on the implementation in `deps/rust/src/abi.rs`.
+This selection of main Fortran BLAS routines is based on `deps/rust/src/abi.rs`.
 "All four types" means the four types in the table above.
 
 | Level | Family | Supported |
@@ -47,9 +48,8 @@ CBLAS GEMM3M composes three native real GEMM operations and allocates temporary 
 Intermediate sums can overflow or lose precision; no optimized 3M kernel or speedup is claimed.
 Fortran GEMM3M remains arithmetic-compatible ordinary native complex GEMM.
 
-In this configuration, LP64 and ILP64 each register 1480 symbols (374 BLAS and 1106
-LAPACK) with LBT.
-To inspect the registration, run:
+Colmat registers 3,116 LBT symbols in each integer ABI across Fortran, CBLAS, and
+LAPACKE. To inspect the registration, run:
 
 ```jldoctest
 julia> using Colmat, LinearAlgebra
@@ -69,8 +69,8 @@ true
 
 The tables on this page summarize the main families. The current connection status,
 including additional band/packed families and LAPACK, is in
-[Full LBT and colmat-rs routine mapping](@ref). Unregistered routines use the
-existing backend.
+[Full LBT and colmat-rs routine mapping](@ref). Routines without a Colmat entry use
+the existing forwarding target for their integer ABI when one is configured.
 
 ## Computation paths and temporary storage
 
@@ -120,8 +120,9 @@ safety of arbitrary raw pointers.
 
 ## Connected LAPACK
 
-For all four types and LP64/ILP64, the following 19 families (76 canonical symbols in
-total) are provided.
+The following driver families are among the LAPACK routines supplied for all four
+types and both integer ABIs. The full mapping covers additional routines, including
+QR, Schur, and structured factorizations.
 
 | Family | Native processing |
 |---|---|

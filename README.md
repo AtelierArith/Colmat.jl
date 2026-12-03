@@ -16,7 +16,9 @@ BLAS.get_config()           # shows Colmat and the existing fallbacks
 BLAS.set_num_threads(2)     # sets both Colmat and the existing backends
 ```
 
-Julia 1.13, Git, and Rust 1.89 or later are required. The first build needs a network connection.
+Building requires Julia 1.13, Git, native linking tools, and a network connection for
+the first build. Cargo from `PATH` must use Rust 1.89 or later. See [Installation](docs/src/en/installation.md)
+for how the Rust toolchain is selected.
 
 ```sh
 julia --project -e 'using Pkg; Pkg.instantiate(); Pkg.build("Colmat")'
@@ -32,7 +34,7 @@ rebuilding the shared library.
 
 LP64 / ILP64 and Float32 / Float64 / ComplexF32 / ComplexF64 are supported.
 
-| Category | Routines forwarded to Colmat |
+| Category | Examples of routines forwarded to Colmat |
 |---|---|
 | Level 1 | copy, swap, scal, axpy, axpby, dot / dotu / dotc, nrm2, asum, iamax, rot |
 | Level 2 | gemv, symv, hemv, ger / geru / gerc, syr, her, trmv, trsv |
@@ -42,27 +44,30 @@ Matrix multiplication borrows Julia's memory and runs the Rust colmat kernels.
 Symmetric, Hermitian, and triangular products allocate temporary storage as needed.
 Some vector operations and triangular solves are implemented in this package's Rust
 compatibility layer.
-LU, Cholesky, solves, inverses, SVD, general/self-adjoint eigenvalues, Schur/QZ,
-generalized Hessenberg, and least squares process the caller's memory without copying
-the input arrays.
-The initial thread count inherits `BLAS.get_num_threads()` at load time. The configured
-parallel width applies to matrix multiplication.
+Many LAPACK drivers work with the caller's buffers. Individual routines can also
+allocate temporary storage for workspace, layout conversion, or structured matrices.
+The initial thread count inherits `BLAS.get_num_threads()` at load time. Colmat uses
+this setting for parallel operations such as large matrix products and factorizations.
 
-The ordinary-array `lu`, `svd`, `eigen`, and `cholesky` entry points are connected to colmat-rs.
+The ordinary-array `lu`, `qr`, `svd`, `eigen`, and `cholesky` entry points are connected to colmat-rs.
 
-| LAPACK family | What Colmat handles |
+| LAPACK family | Examples of what Colmat handles |
 |---|---|
 | getrf / getrs / getri / gesv | LU, solves, inverses |
 | potrf / potrs / potri | Cholesky, solves, inverses |
 | gesdd / gesvd | SVD, full / thin / overwrite |
+| geqrt / geqrf / geqp3 | QR, including column pivoting |
 | geev / geevx | General eigenvalues, left/right eigenvectors, balancing |
+| ggev / gees / gges | Generalized eigenvalues and ordinary/generalized Schur decompositions |
 | syev / heev / syevd / heevd / syevr / heevr | Self-adjoint eigenvalues and A/I/V range selection |
 
-Unsupported BLAS / LAPACK routines keep the existing backend.
+BLAS and LAPACK routines with an existing target keep it if Colmat supplies no entry
+for that integer ABI. Loading Colmat requires an existing ILP64 LAPACK provider for
+delegated modes. Standard 64-bit Julia supplies this through OpenBLAS.
 For `geevx`, `SENSE=N` is native and condition estimation is delegated to the existing backend.
 Several SVD and self-adjoint EVD drivers connect to a common native factorization; the
 package does not guarantee that each Netlib algorithm runs identically. Range selection
-chooses from the full self-adjoint EVD and is not native MRRR.
+on the native path chooses from the full self-adjoint EVD.
 
 The public API correspondence and restrictions for all 5,146 LBT symbols are recorded in
 [the full routine mapping](docs/src/reference/lbt-inventory.md), and ordinary Julia API
@@ -73,8 +78,9 @@ Switching on load applies to the whole Julia process. If another backend is load
 
 Version 0.2 redesigned the package completely. The 0.1 APIs such as `FaerMatrix` are not provided.
 
-[Manual](docs/src/index.md) / [Getting started](docs/src/getting-started.md) /
-[BLAS coverage](docs/src/reference/coverage.md) / [API](docs/src/reference/api.md) /
-[Development](docs/src/development.md) / [Troubleshooting](docs/src/troubleshooting.md)
+[English manual](docs/src/en/index.md) / [日本語マニュアル](docs/src/ja/index.md)
 
-How to consult the old version's material is described in [the 0.2 redesign](docs/src/migration.md).
+[Getting started](docs/src/en/getting-started.md) / [What happens when you load Colmat?](docs/src/en/manual/loading.md) /
+[Development](docs/src/en/development.md) / [Troubleshooting](docs/src/en/troubleshooting.md)
+
+How to consult the old version's material is described in [the 0.2 redesign](docs/src/en/migration.md).

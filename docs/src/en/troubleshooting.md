@@ -10,8 +10,21 @@ using Pkg
 Pkg.build("Colmat")
 ```
 
-If the build fails, check `deps/build.log` when using the repository. Also make sure that
-Git, Cargo, and the OS development tools are available.
+If the build fails, check `deps/build.log` and verify that Git and the operating system's
+development tools are available. If you use Cargo from your `PATH`, check that it
+uses a compatible Rust toolchain.
+
+## The shared library fails to register
+
+`Unsupported Colmat BLAS ABI` means the Julia wrapper and the shared library expect
+different adapter versions. Rebuild Colmat and restart Julia. If LBT reports that
+it could not register Colmat's symbols, check that the build installed the shared
+library for the current checkout and platform.
+
+An error requesting an existing ILP64 backend means a required LAPACK routine is
+missing from the previous configuration. Start a fresh standard Julia session or
+configure a provider for the required ILP64 LAPACK routines before loading Colmat.
+See [How Colmat registers with LBT](developer/loading.md).
 
 ## The Rust source commit does not match
 
@@ -31,7 +44,7 @@ revision. For the procedure for an intentional dependency update, see [Developme
 
 Multiple libraries appearing in `BLAS.get_config()` is expected because the forwarding
 targets for unsupported BLAS and LAPACK routines are retained. You can check the actual
-GEMM forwarding target with the method in [Getting started](@ref). The display order of
+GEMM forwarding target with the method in [What happens when you load Colmat?](manual/loading.md). The display order of
 libraries alone does not tell you where each routine runs.
 
 ## Returning after another backend was loaded
@@ -42,9 +55,8 @@ Stop parallel computation, then call `Colmat.load_backend()`.
 ## Thread counts do not match
 
 `Colmat.get_num_threads()` returns Colmat's configuration value, while
-`BLAS.get_num_threads()` returns the value held by LBT. `Colmat.set_num_threads(n)` does
-not update the value recorded by LBT, so changing only Colmat can leave the two out of
-sync. To align every registered backend at once, use `BLAS.set_num_threads(n)`.
+`BLAS.get_num_threads()` returns the largest count reported by loaded backends.
+Use `BLAS.set_num_threads(n)` to set every backend with a supported thread setter.
 See [Thread settings](@ref) for details.
 
 ## An old name is not found
