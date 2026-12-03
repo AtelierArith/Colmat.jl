@@ -61,3 +61,28 @@ using LinearAlgebra: LAPACK
         @test U2 * Diagonal(s) * V' ≈ A
     end
 end
+
+@testset "Small upper Float64 Cholesky with padded leading dimension" begin
+    rng = MersenneTwister(505)
+    for n in (17, 31, 32)
+        A = randn(rng, n, n)
+        H = A * A' + n * I
+        storage = fill(-17.0, n + 3, n + 2)
+        U = @view storage[2:n+1, 2:n+1]
+        copyto!(UpperTriangular(U), UpperTriangular(H))
+        _, info = LAPACK.potrf!('U', U)
+        @test info == 0
+        R = UpperTriangular(U)
+        @test R' * R ≈ H
+        @test all(==(-17.0), storage[1, :])
+        @test all(==(-17.0), storage[n+2:end, :])
+        @test all(==(-17.0), storage[:, [1, n + 2]])
+        @test all(U[i, j] == -17.0 for j in 1:n for i in j+1:n)
+
+        copyto!(UpperTriangular(U), UpperTriangular(Matrix{Float64}(I, n, n)))
+        U[n - 1, n - 1] = -1
+        _, info = LAPACK.potrf!('U', U)
+        @test info == n - 1
+        @test all(U[i, j] == -17.0 for j in 1:n for i in j+1:n)
+    end
+end

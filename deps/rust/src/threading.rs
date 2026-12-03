@@ -65,6 +65,11 @@ pub const SELFADJOINT_WORK_COMPLEX: usize = 300_000;
 /// squares already pay it back at 8 threads and 64 squares gain 5-15%.
 pub const SVD_WORK: usize = 100_000;
 pub const SVD_WORK_COMPLEX: usize = 300_000;
+/// Values-only SVD skips the vector back-transformation. In the Zen 5 sweep,
+/// sequential execution won through 128 square for both f64 and c64. Keep
+/// the vector-producing cutoffs above, and admit teams beyond that range.
+pub const SVD_VALUES_WORK: usize = 128 * 128 * 128;
+pub const SVD_VALUES_WORK_COMPLEX: usize = 4 * SVD_VALUES_WORK;
 /// One general eigendecomposition (Hessenberg, Schur and eigenvectors).
 ///
 /// The Schur iteration is sequential for `n < 75` (`lahqr`), and the parallel
