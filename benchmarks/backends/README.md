@@ -154,5 +154,21 @@ fresh clone precompiles PureBLAS (several minutes).
 
 These are single-machine numbers. The median includes Julia GC, so use the
 minimum table for the steady-state kernel/adapter comparison and the median
-table for the end-to-end public API. Do not run other heavy jobs on the same
-CPUs while a run is in progress.
+table for the end-to-end public API. For multithreaded measurements, reserve the
+physical cores for the run, including their SMT siblings. A CPU affinity mask controls where the benchmark
+can run. Other processes can still use those CPUs. Check the sibling layout with
+`lscpu -e=CPU,CORE,SOCKET` and use the host's CPU allocation mechanism to
+exclude competing jobs.
+
+With competing runnable processes on the same CPUs, an otherwise sub-ms
+eight-thread call can spend several milliseconds in team synchronization.
+Repeat a suspect measurement on reserved cores before attributing it to the
+factorization or BLAS kernel. See [Colmat.jl #504](https://github.com/AtelierArith/Colmat.jl/issues/504)
+for the direct ABI reproducer and [threadteam-rs #102](https://github.com/tensor4all/threadteam-rs/issues/102)
+for the standalone synchronization experiment.
+
+The per-backend TOML records the runner's `affinity_mask` when it applies one
+and the `sample_times_ns` in measurement order for each case. Each entry is
+the time per evaluation in a BenchmarkTools sample. Use them alongside the
+median and minimum to see whether delays recur throughout a run or affect
+only a few samples.
