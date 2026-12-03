@@ -24,26 +24,12 @@ true
 
 Inputs and results are ordinary `Matrix` / `Vector` values. There is no operation that
 converts a matrix to a Colmat-specific type, and Julia still owns the matrix memory.
+Julia has specialized paths for small products such as the 2×2 example above.
 
 ## Checking the forwarding targets
 
-`BLAS.get_config()` shows the loaded libraries. It is normal for OpenBLAS and similar
-libraries to appear together with Colmat because their fallbacks are retained.
-You can check the forwarding target for an individual routine as follows.
-
-```jldoctest
-julia> using Colmat, LinearAlgebra
-
-julia> interface = sizeof(LinearAlgebra.BlasInt) == 8 ? :ilp64 : :lp64;
-
-julia> lib = BLAS.lbt_find_backing_library("dgemm_", interface);
-
-julia> realpath(lib.libname) == realpath(Colmat.backend_library())
-true
-```
-
-This check inspects the forwarding target of double-precision GEMM. For the status of
-other routines, see [BLAS coverage](@ref).
+`BLAS.get_config()` shows the loaded libraries. See [What happens when you load Colmat?](manual/loading.md)
+for how to inspect the forwarding target of a specific routine, such as double-precision GEMM.
 
 ## Operations that use LAPACK
 

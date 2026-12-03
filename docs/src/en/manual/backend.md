@@ -12,9 +12,8 @@ Julia Matrix / Vector and LinearAlgebra
        Rust colmat / Rust compatibility layer
 ```
 
-`Colmat.__init__()` runs `Colmat.load_backend()`.
-It checks that the library exists and the compatibility layer's ABI version, then
-registers ILP64 and LP64, in that order, with `BLAS.lbt_forward`.
+See [What happens when you load Colmat?](loading.md) for how LBT routes the calls and
+[How Colmat registers with LBT](../developer/loading.md) for the initialization sequence.
 
 Rust borrows Julia arrays only for the duration of the call. No Rust matrix ownership or
 lifetime-management handle is exposed on the Julia side. Mutation rules such as those of
@@ -22,16 +21,15 @@ lifetime-management handle is exposed on the Julia side. Mutation rules such as 
 
 ## Handling unsupported routines
 
-Registration uses `clear=false`. It replaces the symbols Colmat provides and retains the
-forwarding targets of unsupported BLAS / LAPACK routines.
+Registration uses `clear=false`. It replaces the symbols Colmat provides and retains any
+existing forwarding targets for other routines in each integer ABI.
 
 | Call | Where it runs |
 |---|---|
 | GEMM / GEMV and similar for supported types | Colmat |
-| Band/packed storage or unsupported BLAS | The existing forwarding target |
-| LAPACK LU / SVD / general and self-adjoint eigenvalues / Cholesky | Colmat |
-| LAPACK such as QR / Schur / generalized eigenvalues that is not connected yet | The existing forwarding target |
-| Types outside this BLAS, such as integers or BigFloat | Julia's existing per-type implementation |
+| LAPACK LU, SVD, QR, and Cholesky entry points supplied by Colmat | Colmat, with delegation for some specialized options |
+| BLAS or LAPACK routines without a Colmat entry point | The existing forwarding target for that integer ABI, when configured |
+| Julia element types such as integers or BigFloat | Julia's implementation for the element type |
 
 Whether BLAS calls made from inside the fallback's shared library go through LBT depends
 on that library's link configuration. Having an entry registered in LBT is not the same
@@ -61,33 +59,25 @@ operations.
 ## LAPACK conversion and unsupported options
 
 Colmat converts the final LU permutation to LAPACK's IPIV and the SVD's V to VT.
-The LU and Cholesky factorizations borrow the caller's array and run in place, and SVD,
-general/self-adjoint EVD, Schur/QZ, generalized Hessenberg, and least squares also read
-their input without copying it.
-Workspace queries accept LAPACK's `lwork=-1` and similar forms, but the native workspace
-is currently allocated inside the adapter. This is not an implementation that runs
-without allocation using only the LAPACK work array.
-
-General EVD uses native balancing, left/right eigenvector computation, and Schur
-computation. It currently performs additional work to obtain the returned Schur form, so
-there is a performance limitation.
+LU and Cholesky can factor the caller's matrix in place. Many routines accept LAPACK
+workspace queries such as `lwork=-1`; the adapter may still allocate internal workspace
+for the computation.
 
 For GEEVX, `SENSE=N` is native, and condition estimation for `SENSE=E/V/B` uses the saved
 original implementation. An implementation with the same integer ABI is preferred; if
 there is no original LP64 GEEVX, integers are converted and the call is delegated to the
 saved ILP64 implementation. All four types require an ILP64 GEEVX before Colmat is
 loaded. If it is missing, initialization stops with a configuration error before LBT is
-changed. A valid expert mode is not reported as an invalid `SENSE`. Re-running
-`load_backend()` does not save Colmat itself as an original backend and retains the
-existing implementation.
+changed. When `load_backend()` sees Colmat as the current target, it keeps the
+previously saved implementation.
 
 GGEV/GGEV3/GEGV and GGEVX with `BALANC=N/SENSE=N` use native GEVD.
 Other balance/condition modes of GGEVX are delegated to the saved ILP64 backend, with
-integer conversion for LP64 calls. Therefore all four types require an ILP64 GGEVX before
-Colmat is loaded. Ordinary Julia provides OpenBLAS. If it is missing, initialization
-stops with a configuration error before changing the LBT registration.
+integer conversion for LP64 calls. Standard 64-bit Julia provides the required ILP64
+LAPACK through OpenBLAS. See [the initialization sequence](../developer/loading.md) for the full prerequisite.
 
-SYEVR/HEEVR compute the full spectrum and then select the `RANGE=A/I/V` results.
-This does not mean colmat-rs has a public MRRR or Sturm-count API.
+The native SYEVR/HEEVR path computes the full spectrum and then selects the requested
+`RANGE=A/I/V` results. Positive `ABSTOL`, native failures, and value-interval bounds near
+rounded eigenvalues can use the saved ILP64 backend.
 Per-driver numerical implementations, storage formats, and unsupported features are
 documented in [Full LBT and colmat-rs routine mapping](@ref).

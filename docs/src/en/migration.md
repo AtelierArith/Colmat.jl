@@ -10,11 +10,10 @@ It is not backward compatible with the old version.
 | Multiply with `FaerTeam` | Use `BLAS.set_num_threads` or `Colmat.set_num_threads` |
 | Release Rust handles with `close` / `with_resource` | Ordinary arrays are owned by Julia; no dedicated handle management is needed |
 | Generate bindings with RustCall | Build the BLAS ABI shared library with Cargo |
-| Use the dedicated factorization, sparse, iterative, and NPY APIs | These Colmat APIs were removed; choose the corresponding Julia API on the use side |
+| Use the dedicated factorization, sparse, iterative, and NPY APIs | Choose a Julia API for each operation |
 
 LU, SVD, general/self-adjoint eigenvalues, and Cholesky for ordinary arrays go through
-the LAPACK ABI to colmat-rs factorizations. This is not a change that provides a
-compatibility layer for the old dedicated-type API.
+the LAPACK ABI to colmat-rs factorizations.
 
 ## Old material
 

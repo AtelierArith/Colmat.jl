@@ -6,10 +6,10 @@ Entry points are selected from the Julia 1.13 wrapper implementation, and the LB
 ## Verification conditions
 
 - Julia: `1.13.4` / `x86_64-linux-gnu`.
-- Colmat source: `08581c59f5d3f0b92faf6dcb1d87c6341efeeba8`.
-- Rust colmat source: `e1c83482f5a61449d30e989808c3ba5f751ec391`.
+- Colmat source: `fd6ee5fe38e8a3646920238f0ed504689f4029ca`.
+- Rust colmat source: `103d2788c44a62e71e14eadc497387374508f24a`.
 - Julia BLAS integer ABI: `ilp64`.
-- Colmat execution width: `8`.
+- Colmat execution width: `16`.
 - Element types are listed in the order Float32 / Float64 / ComplexF32 / ComplexF64.
 
 ## Results
@@ -64,8 +64,10 @@ Each row examines the same API as the table above. Symbols follow the order of t
 
 - "Success" means that the reference computation or the decomposition residual was satisfied for this probe's small finite inputs.
 - Residuals for matrix products, solves, and decomposition reconstruction are checked with scalar sum-of-products that do not call BLAS.
-- Success on the "existing backend" does not mean that the corresponding Rust colmat decomposition is connected.
-- The Rust-side capability names are candidates confirmed in `faer/src/linalg/solvers.rs` at the pinned revision. This does not claim that the probe directly executed Rust functions that are not connected.
+- The Rust-side labels name corresponding capabilities in the pinned colmat-rs source.
+  “Connected” describes the inspected LBT registration. A registered adapter can
+  compose primitives or delegate certain options, as described in the
+  [full routine mapping](lbt-inventory.md).
 - This table is not exhaustive verification of all BLAS / LAPACK. It also does not include singular matrices, non-finite values, generalized eigenvalues, or results on other OSes.
 - This is a check of the high-level Julia API, separate from the existing regression tests such as the direct LP64 ABI tests and negative-stride tests.
 
@@ -74,10 +76,16 @@ Each row examines the same API as the table above. Symbols follow the order of t
 Run this from the repository root in a fresh Julia process after building.
 
 ```sh
-julia --project=test test/support_matrix.jl --output=docs/src/reference/support-matrix.md
+julia --project=test test/support_matrix.jl --output=/tmp/colmat-support-matrix.md
 ```
 
-If verification fails, the table is not overwritten. The call cases and verification methods are in `test/support_matrix.jl`.
+Use the output to update the measurement table above. The historical addenda below cover separate runs and revisions. The call cases and verification methods are in `test/support_matrix.jl`.
+
+## Historical verification addenda
+
+The sections below record individual verification runs. The
+[full LBT routine mapping](lbt-inventory.md) has the current registration and execution counts.
+
 ## Householder ABI connection (#264)
 
 This addendum is a verification separate from the existing Linux measurement table. It used Julia 1.13.3 /
@@ -104,7 +112,7 @@ This connection is limited to the Fortran ABI; LAPACKE is a separate task.
 
 ## Compact QR connection (#290)
 
-With Julia 1.13.3 / x86_64-apple-darwin and the pinned colmat-rs revision above, ordinary `qr(A)`, `Matrix(F.Q)`, and left/right application of Q/Q' were connected to Colmat's GEQRT/GEMQRT entry points. The record of "not connected" in the existing Linux snapshot is retained as the result at that point in time.
+With Julia 1.13.3 / x86_64-apple-darwin and the pinned colmat-rs revision above, ordinary `qr(A)`, `Matrix(F.Q)`, and left/right application of Q/Q' were connected to Colmat's GEQRT/GEMQRT entry points.
 
 `test/qr_compact.jl` verifies the four types, concrete C signatures for LP64/ILP64, NB=1/2/4, GEQRT2/GEQRT3, bidirectional interoperation with external OpenBLAS factors, leading dimension, empty matrices, zero and dependent columns, minimal scale, and invalid arguments.
 These entry points have no LWORK query. WORK is run at the standard minimum length.
@@ -1177,8 +1185,8 @@ The dependency revision of the numerical API is `4e6ed0e34659147a5c744ab6431f150
 
 ## Direct LP64/ILP64 execution evidence (#317)
 
-The normal full suite checks completed project-owned foreign calls for all
-1,106 forwarded LAPACK canonical entries in each integer ABI. The
+The #317 baseline covered completed project-owned foreign calls for 1,106
+forwarded Fortran LAPACK entries in each integer ABI. The current
 [execution snapshot](../assets/lapack-abi-execution.json) records exact source
 and native revisions, platform, Julia version, binary hash, source hashes and
 individual DLL/LBT routes and signatures. Linux/macOS CI saves separate
