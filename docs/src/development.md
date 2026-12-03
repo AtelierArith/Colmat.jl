@@ -18,6 +18,20 @@ cargo clippy --manifest-path deps/rust/Cargo.toml --locked --no-deps -- -D warni
 julia --project -e 'using Pkg; Pkg.build("Colmat"); Pkg.test()'
 ```
 
+`Pkg.test()` runs the Julia test groups in up to four worker processes. Each worker
+has its own libblastrampoline configuration. A full run combines the ABI call
+records from all groups and validates coverage before writing
+`test-output/abi-execution.toml`.
+
+```sh
+julia --project -e 'using Pkg; Pkg.test(; test_args=["--list"])'
+julia --project -e 'using Pkg; Pkg.test(; test_args=["structured_lapack"])'
+COLMAT_TEST_SERIAL=true julia --project -e 'using Pkg; Pkg.test()'
+```
+
+The second command runs one group. ABI coverage and the evidence artifact require
+the full suite.
+
 The tests check both LP64 and ILP64 forwarding targets, reference computations with
 scalar loops, transposes and complex conjugation, padding, negative strides, zero
 coefficients, empty arrays, triangular operations, thread settings, and LAPACK fallbacks.

@@ -1,6 +1,7 @@
 module ABIEvidence
 using Libdl, Test, TOML, SHA
 const source_hashes = Dict{String,String}()
+const owner = parentmodule(@__MODULE__)
 const root = realpath(dirname(@__DIR__))
 function repository_revision()
     return if ispath(joinpath(root, ".git"))
@@ -44,8 +45,8 @@ const errors = String[]
 const initialized = Ref(false)
 const seen = Set{Tuple{UInt,Any,String,Int,Any,Any}}()
 function initialize()
-    native = Libdl.dlopen(Main.Colmat.backend_library())
-    trampoline = Libdl.dlopen(Main.LinearAlgebra.BLAS.libblastrampoline)
+    native = Libdl.dlopen(owner.Colmat.backend_library())
+    trampoline = Libdl.dlopen(owner.LinearAlgebra.BLAS.libblastrampoline)
     rows=readlines(joinpath(root, "docs/src/assets/lbt-symbol-inventory.tsv"))
     header=split(first(rows), '\t')
     for line in rows[2:end]
@@ -239,7 +240,39 @@ function expected_lapacke()
             !(row["symbol"] in lapacke_policy_helpers)
     )
 end
-function finalize()
+function fragment()
+    return (;
+        revision=initial_head,
+        source_hashes,
+        library_sha256=bytes2hex(sha256(read(owner.Colmat.backend_library()))),
+        witnesses,
+        return_types,
+        ambiguities,
+        errors,
+        cblas_sites=isdefined(owner, :CBLAS_271_CALL_SITES) ?
+            owner.CBLAS_271_CALL_SITES : Tuple[],
+        cblas_targets=isdefined(owner, :CBLAS_271_TARGETS) ?
+            owner.CBLAS_271_TARGETS : String[],
+    )
+end
+
+function merge_fragment!(data, library_sha256)
+    data.revision == initial_head || error("ABI evidence has a different source revision")
+    data.source_hashes == source_hashes || error("ABI evidence has different source hashes")
+    data.library_sha256 == library_sha256 || error("ABI evidence has a different native library")
+    union!(witnesses, data.witnesses)
+    for (key, type) in data.return_types
+        get!(return_types, key, type) == type || error("Conflicting ABI return types for $key")
+    end
+    union!(ambiguities, data.ambiguities)
+    append!(errors, data.errors)
+    return nothing
+end
+
+function finalize(;
+    cblas_sites=owner.CBLAS_271_CALL_SITES,
+    cblas_targets=Set(owner.CBLAS_271_TARGETS),
+)
     expected=expected_lapack()
     lapacke_targets=expected_lapacke()
     @testset "Actual LAPACKE foreign-call evidence" begin
@@ -252,8 +285,6 @@ function finalize()
             @test executed==lapacke_targets
         end
     end
-    cblas_sites=Main.CBLAS_271_CALL_SITES
-    cblas_targets=Set(Main.CBLAS_271_TARGETS)
     @testset "Actual CBLAS foreign-call evidence" begin
         @test length(cblas_targets)==172
         for bits in (32, 64), route in (:dll, :lbt_trampoline)
@@ -298,7 +329,7 @@ function finalize()
         "native_revision"=>upstream["revision"],
         "inventory_registration_sha256"=>registration_digest(),
         "manifest_sha256"=>bytes2hex(sha256(read(joinpath(root, "Manifest.toml")))),
-        "library_sha256"=>bytes2hex(sha256(read(Main.Colmat.backend_library()))),
+        "library_sha256"=>bytes2hex(sha256(read(owner.Colmat.backend_library()))),
         "source_sha256"=>source_hashes,
         "lapacke_target_symbols"=>sort!(collect(lapacke_targets)),
         "cblas_target_symbols"=>sort!(collect(cblas_targets)),
