@@ -1,0 +1,57 @@
+include("../hessenberg.jl")
+include("../schur.jl")
+include("../schur_vectors.jl")
+include("../schur_vectors_contracts.jl")
+include("../schur_vectors_extremes.jl")
+include("../ordinary_schur_reorder.jl")
+include("../ordinary_schur_selection.jl")
+include("../ordinary_schur_expert.jl")
+include("../ordinary_schur_boundaries.jl")
+include("../ordinary_schur_lbt.jl")
+include("../ordinary_schur_gees_rejection.jl")
+include("../generalized_hessenberg.jl")
+include("../qz.jl")
+include("../qz_reorder.jl")
+include("../qz_reorder_rejection.jl")
+include("../qz_reorder_positions.jl")
+include("../generalized_eigen.jl")
+include("../pivoted_cholesky.jl")
+include("../bunch_kaufman.jl")
+include("../rook_interop.jl")
+include("../rook_extremes.jl")
+include("../rook_boundaries.jl")
+include("../rook_subnormal.jl")
+include("../packed_bunch_kaufman.jl")
+include("../balance.jl")
+include("../tridiagonal_evd.jl")
+include("../generalized_reduction.jl")
+include("../generalized_selfadjoint.jl")
+include("../structured_generalized.jl")
+include("../structured_generalized_gvd.jl")
+include("../structured_generalized_gvx.jl")
+include("../structured_generalized_band.jl")
+include("../structured_generalized_band_gv.jl")
+include("../structured_generalized_band_gvd.jl")
+include("../structured_generalized_band_gvx.jl")
+include("../structured_generalized_lbt.jl")
+include("../structured_generalized_degenerate.jl")
+
+include("../complete_pivot_lu.jl")
+include("../advanced_svd.jl")
+include("../selected_selfadjoint.jl")
+include("../lbt_inventory.jl")
+include("../support_matrix.jl")
+
+# Reuse Julia's BLAS conformance suite as well as our independent references.
+# It runs in the same process with Colmat forwards active.
+include(joinpath(dirname(pathof(LinearAlgebra)), "..", "test", "blas.jl"))
+Colmat.load_backend() # The BLAS suite tests raw LBT mutations before returning.
+include(joinpath(dirname(pathof(LinearAlgebra)), "..", "test", "lapack.jl"))
+
+@testset "Concurrent Julia callers" begin
+    worker = joinpath(@__DIR__, "..", "threading_worker.jl")
+    project = dirname(Base.active_project())
+    @test success(
+        `$(Base.julia_cmd()) --startup-file=no --threads=4 --project=$project $worker`
+    )
+end
