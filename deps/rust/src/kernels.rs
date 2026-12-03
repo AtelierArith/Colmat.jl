@@ -453,8 +453,8 @@ pub unsafe fn dot<T: Scalar>(
 /// larger than the last-level cache. The specialized kernel keeps eight output
 /// columns in flight (one pass over the reflector feeds eight columns) and
 /// deinterleaves `(re, im)` with `vpermt2pd`, which matches the streaming read
-/// rate. Real scalars keep the generic path, where the same shape already runs
-/// at the read rate.
+/// rate. The sequential f64 kernel reuses each reflector load across four
+/// output columns and leaves other real paths to the generic GEMV.
 #[allow(clippy::too_many_arguments)]
 pub(crate) unsafe fn conj_gemv<T: Scalar>(
     y: *mut T,
@@ -468,6 +468,18 @@ pub(crate) unsafe fn conj_gemv<T: Scalar>(
 ) {
     #[cfg(target_arch = "x86_64")]
     {
+        if !T::COMPLEX
+            && core::mem::size_of::<T>() == 8
+            && rows >= 32
+            && alpha != T::z()
+            && matches!(par, Par::Seq)
+            && std::is_x86_feature_detected!("avx512f")
+            && std::is_x86_feature_detected!("fma")
+        {
+            // A non-complex Scalar of eight bytes is f64.
+            frow::run_real(y.cast(), a.cast(), lda, x.cast(), rows, cols, alpha.re());
+            return;
+        }
         // The crate implements `Scalar` for f32, f64, c32 and c64, so a complex
         // scalar of 16 bytes is `Complex<f64>`: the layout `frow::run` reads.
         if T::COMPLEX
@@ -575,6 +587,39 @@ pub(crate) unsafe fn col_axpy<T: Scalar, const CONJ: bool>(
 mod frow {
     use super::*;
     use std::arch::x86_64::*;
+
+    #[target_feature(enable = "avx512f,fma")]
+    pub(super) unsafe fn run_real(
+        y: *mut f64,
+        a: *const f64,
+        lda: isize,
+        x: *const f64,
+        rows: usize,
+        cols: usize,
+        alpha: f64,
+    ) {
+        let end = rows / 8 * 8;
+        for block in (0..cols).step_by(4) {
+            let width = (cols - block).min(4);
+            let a = a.offset(block as isize * lda);
+            let mut acc = [_mm512_setzero_pd(); 4];
+            for i in (0..end).step_by(8) {
+                let rhs = _mm512_loadu_pd(x.add(i));
+                for j in 0..width {
+                    let lhs = _mm512_loadu_pd(a.offset(j as isize * lda).add(i));
+                    acc[j] = _mm512_fmadd_pd(lhs, rhs, acc[j]);
+                }
+            }
+            for j in 0..width {
+                let mut sum = _mm512_reduce_add_pd(acc[j]);
+                let lhs = a.offset(j as isize * lda);
+                for i in end..rows {
+                    sum += *lhs.add(i) * *x.add(i);
+                }
+                *y.add(block + j) = alpha * sum;
+            }
+        }
+    }
 
     /// Deinterleave two 512-bit vectors of `(re, im)` pairs into their real and
     /// imaginary parts: 8 complex in, 8 reals out each.
@@ -1796,7 +1841,7 @@ mod conj_gemv_tests {
     }
 
     /// The `?laqps` F row against the textbook dot product, for every path the
-    /// kernel picks: the generic GEMV (small blocks and real scalars) and the
+    /// kernel picks for complex scalars: the generic GEMV (small blocks) and the
     /// specialized complex kernels (4 columns, 8 columns, and the leftovers).
     #[test]
     fn conj_gemv_matches_dot() {
@@ -1855,6 +1900,37 @@ mod conj_gemv_tests {
                 worst <= 1e-12 * scale,
                 "({rows}, {cols}): max |y - dot| = {worst:e}"
             );
+        }
+    }
+
+    #[test]
+    fn conj_gemv_real_with_row_and_column_tails() {
+        let (rows, cols, lda) = (37, 7, 43);
+        let mut seed = state();
+        let mut a = vec![f64::NAN; lda * cols];
+        for column in a.chunks_exact_mut(lda) {
+            for entry in &mut column[..rows] {
+                *entry = next(&mut seed);
+            }
+        }
+        let x: Vec<_> = (0..rows).map(|_| next(&mut seed)).collect();
+        let mut y = vec![f64::NAN; cols];
+        let alpha = -0.75;
+        unsafe {
+            conj_gemv(
+                y.as_mut_ptr(),
+                a.as_ptr(),
+                lda as isize,
+                x.as_ptr(),
+                rows,
+                cols,
+                alpha,
+                Par::Seq,
+            );
+        }
+        for (column, actual) in a.chunks_exact(lda).zip(y) {
+            let expected = alpha * column.iter().zip(&x).map(|(a, x)| a * x).sum::<f64>();
+            assert!((actual - expected).abs() < 1e-13);
         }
     }
 
