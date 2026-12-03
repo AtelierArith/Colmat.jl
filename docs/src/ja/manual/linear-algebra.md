@@ -26,7 +26,7 @@ Colmat が関与するのは、`LinearAlgebra` がその計算に BLAS・LAPACK 
 | 上記 4 つの要素型の `Matrix`・`Vector` と、`view(A, :, 1:2:n)` のようなストライド付きビュー | BLAS・LAPACK のルーチン。Colmat が提供するルーチンは Colmat |
 | それらの配列を包む `Symmetric`、`Hermitian`、`UpperTriangular`、`Adjoint`、`Transpose` などのラッパー | ラッパーに応じて `LinearAlgebra` が選ぶ、構造を利用した BLAS・LAPACK のルーチン |
 | その他の要素型（`BigFloat`、双対数など） | Julia の汎用実装。Colmat も OpenBLAS も呼ばれません |
-| 整数や有理数の行列 | 関数によります。積は汎用のコードを使います。`svd` と `eigen` は、先に浮動小数点数へ変換してから BLAS・LAPACK に到達します。`\` は、整数では同じように変換し、有理数では有理数のまま厳密に計算します |
+| 整数や有理数の行列 | 関数によります。積は汎用のコードを使います。`svd` と `eigen` は、先に浮動小数点数へ変換してから BLAS・LAPACK に到達します。`\` は、整数では同じように変換します。正方の有理数の連立一次方程式は、有理数のまま厳密に解きます |
 | `SparseMatrixCSC` と疎行列の分解 | Julia が選ぶ疎行列用のライブラリ。Colmat を読み込んでも、その選択は変わりません |
 | 2×2・3×3 の行列積、ごく短いベクトルのノルム | `LinearAlgebra` が小さな場合のために持っている Julia のコード |
 

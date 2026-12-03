@@ -196,12 +196,13 @@ libraries need their own thread configuration in addition to `BLAS.set_num_threa
 [PureBLAS.jl](https://github.com/el-oso/PureBLAS.jl) is the closest relative of Colmat in
 spirit: both replace the default library with an implementation in a modern language
 instead of wrapping a vendor library. PureBLAS.jl implements BLAS and LAPACK in Julia
-itself. The following describes version 0.1.2.
+itself; the existing libraries stay loaded while it is active. It can also be built as a
+shared library for programs in other languages. The following describes version 0.1.2.
 
 | | PureBLAS.jl | Colmat.jl |
 |---|---|---|
 | Implementation | Julia | Rust (colmat-rs), built into a shared library |
-| Activation | Explicit: `PureBLAS.activate()`, undone by `PureBLAS.deactivate()` | Automatic on `using Colmat` |
+| Activation | Explicit: `PureBLAS.activate()`. `PureBLAS.deactivate()` clears LBT's table and reloads the libraries that were loaded when PureBLAS.jl was imported | Automatic on `using Colmat` |
 | Registration with LBT | Individual function pointers into the running Julia process (`lbt_set_forward`), ILP64 only | A shared library forwarded with `lbt_forward`, LP64 and ILP64 |
 | Visible in `BLAS.get_config()` | No; the originally loaded library is still listed. Use `PureBLAS.is_active()` | Yes, one entry per integer interface |
 | Thread control | `PureBLAS.set_num_threads(n)`, using Julia threads; `BLAS.set_num_threads` does not reach it | `BLAS.set_num_threads(n)` or `Colmat.set_num_threads(n)`; Colmat's own threads |

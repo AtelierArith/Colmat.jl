@@ -189,12 +189,14 @@ PureBLAS.activate()    # BLAS・LAPACK を PureBLAS に切り替える
 
 [PureBLAS.jl](https://github.com/el-oso/PureBLAS.jl) は、考え方の点で Colmat に最も近いパッケージです。
 どちらも、ベンダー製ライブラリを包むのではなく、新しい言語で書いた実装で既定のライブラリを置き換えます。
-PureBLAS.jl は、BLAS と LAPACK を Julia そのもので実装しています。以下はバージョン 0.1.2 についての説明です。
+PureBLAS.jl は、BLAS と LAPACK を Julia そのもので実装しています。有効にしている間も、既存のライブラリは
+読み込まれたままです。他の言語のプログラム向けに、共有ライブラリとしてビルドすることもできます。
+以下はバージョン 0.1.2 についての説明です。
 
 | | PureBLAS.jl | Colmat.jl |
 |---|---|---|
 | 実装 | Julia | Rust（colmat-rs）。共有ライブラリとしてビルドします |
-| 有効化 | 明示的に `PureBLAS.activate()` を呼びます。`PureBLAS.deactivate()` で元に戻します | `using Colmat` で自動的に行われます |
+| 有効化 | 明示的に `PureBLAS.activate()` を呼びます。`PureBLAS.deactivate()` は LBT の表を消去し、PureBLAS.jl を読み込んだ時点で読み込まれていたライブラリを登録し直します | `using Colmat` で自動的に行われます |
 | LBT への登録 | 実行中の Julia プロセス内の関数ポインターを 1 つずつ登録します（`lbt_set_forward`）。ILP64 のみ | 共有ライブラリを `lbt_forward` で登録します。LP64 と ILP64 |
 | `BLAS.get_config()` での表示 | 現れません。元から読み込まれていたライブラリが表示されたままです。`PureBLAS.is_active()` で確認します | 整数インターフェースごとに 1 回現れます |
 | スレッド設定 | `PureBLAS.set_num_threads(n)`。Julia のスレッドを使います。`BLAS.set_num_threads` は届きません | `BLAS.set_num_threads(n)` または `Colmat.set_num_threads(n)`。Colmat 自身のスレッドを使います |

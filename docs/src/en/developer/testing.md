@@ -146,8 +146,8 @@ columns. The generator validates the existing snapshot, which is stale at that p
 The generator skips that validation when the snapshot file is absent. Move
 `docs/src/assets/lapack-abi-execution.json` aside, run
 `python3 docs/generate_lbt_inventory.py`, move the file back, commit the regenerated
-inventory, and then continue with step 2. The inventory generated this way has empty
-execution columns; steps 3 and 4 replace the snapshot and fill them in again.
+inventory, and then continue with step 2. The inventory generated this way marks every
+row `not_catalogued` in the execution columns; steps 3 and 4 replace the snapshot and fill them in again.
 
 ## The symbol inventory
 

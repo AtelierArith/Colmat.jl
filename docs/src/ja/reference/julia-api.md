@@ -47,7 +47,7 @@
 
 | Julia の呼び出し | ルーチン | 担当 |
 |---|---|---|
-| `UpperTriangular(A) \ x`、`LowerTriangular(A) \ B`, 三角行列による `ldiv!` | `trtrs` | Colmat |
+| `UpperTriangular(A) \ x`、`LowerTriangular(A) \ B`、三角行列による `ldiv!` | `trtrs` | Colmat |
 | `B / UpperTriangular(A)`, 三角行列による `rdiv!` | `trsm` | Colmat |
 | `inv(UpperTriangular(A))` | `trtrs`（単位行列を右辺とする求解） | Colmat |
 | `LinearAlgebra.inv!(UpperTriangular(A))` | `trtri` | Colmat |
@@ -128,8 +128,7 @@
 | `eigen(Hermitian(A), il:iu)`、`eigen(Hermitian(A), vl, vu)`、範囲を指定した `eigvals` | `syevr`、`heevr` † | Colmat |
 | `eigen(Hermitian(A); alg=LinearAlgebra.DivideAndConquer())` | `syevd`、`heevd` | Colmat |
 | `eigen(Hermitian(A); alg=LinearAlgebra.QRIteration())` | `syev`、`heev` | Colmat |
-| 実対称行列の `eigmax`、`eigmin` | `syevr` †（添字の範囲を指定） | Colmat |
-| 複素エルミート行列の `eigmax`、`eigmin` | `heevr` †（全固有値を計算） | Colmat |
+| `eigmax(Symmetric(A))`、`eigmin(Hermitian(A))` | `syevr`、`heevr` †（要素 1 つの添字の範囲を指定） | Colmat |
 | 一般行列の `eigen(A, B)`、`eigvals(A, B)` | `ggev3` | Colmat |
 | `eigen(Symmetric(A), Symmetric(B))`、`eigen(Hermitian(A), Hermitian(B))` | `sygvd`、`hegvd` † | Colmat |
 | `eigen(SymTridiagonal(d, e))`（添字や値の範囲を指定した場合も） | `stegr` | Colmat |
@@ -154,7 +153,7 @@
 | `eigvecs(UpperTriangular(A))` | `trevc` † | Colmat |
 | 一般行列 `A` の `exp(A)` | `gebal`、`gesv`、行列積 | Colmat |
 | 一般行列 `A` の `sqrt(A)`、`log(A)` | `gees` の後、Julia の三角行列用アルゴリズム。平方根の計算で `trsyl` を呼ぶことがあります | `gees` は Colmat、`trsyl` は元 |
-| 一般行列 `A` の、非整数の実数 `p` に対する `A^p` | `gees` の後、Julia の三角行列のべき乗アルゴリズム。平方根の計算で `trsyl` を呼ぶことがあります | `gees` は Colmat、`trsyl` は元 |
+| 一般行列 `A` の、非整数の実数 `p` に対する `A^p` | `gees` の後、`p` の小数部分が 0.5 なら `sqrt`、それ以外は Julia の三角行列のべき乗アルゴリズム。どちらも平方根の計算で `trsyl` を呼ぶことがあります | `gees` は Colmat、`trsyl` は元 |
 | 整数 `n` に対する `A^n` | 行列積（`gemm`）の繰り返し。負の `n` では `inv` も | Colmat |
 | `sylvester(A, B, C)`、`lyap(A, C)` | `gees`、`trsyl` | `gees` は Colmat、`trsyl` は元 |
 | 三角関数・双曲線関数の行列関数 | `exp`、`schur`、`eigen` を組み合わせて計算 | それぞれの関数と同じ |

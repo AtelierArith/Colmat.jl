@@ -131,8 +131,7 @@ core set of calls are in the
 | `eigen(Hermitian(A), il:iu)`, `eigen(Hermitian(A), vl, vu)`, `eigvals` with a range | `syevr`, `heevr` † | Colmat |
 | `eigen(Hermitian(A); alg=LinearAlgebra.DivideAndConquer())` | `syevd`, `heevd` | Colmat |
 | `eigen(Hermitian(A); alg=LinearAlgebra.QRIteration())` | `syev`, `heev` | Colmat |
-| `eigmax`, `eigmin` of a real symmetric matrix | `syevr` † with an index range | Colmat |
-| `eigmax`, `eigmin` of a complex Hermitian matrix | `heevr` † for the full spectrum | Colmat |
+| `eigmax(Symmetric(A))`, `eigmin(Hermitian(A))` | `syevr`, `heevr` † with a one-element index range | Colmat |
 | `eigen(A, B)`, `eigvals(A, B)` for general matrices | `ggev3` | Colmat |
 | `eigen(Symmetric(A), Symmetric(B))`, `eigen(Hermitian(A), Hermitian(B))` | `sygvd`, `hegvd` † | Colmat |
 | `eigen(SymTridiagonal(d, e))`, also with an index or value range | `stegr` | Colmat |
@@ -158,7 +157,7 @@ positive definite.
 | `eigvecs(UpperTriangular(A))` | `trevc` † | Colmat |
 | `exp(A)` for general `A` | `gebal`, `gesv`, and matrix products | Colmat |
 | `sqrt(A)`, `log(A)` for general `A` | `gees`, then Julia's triangular algorithms, whose square-root steps can call `trsyl` | Colmat (`gees`), Previous (`trsyl`) |
-| `A^p` with non-integer real `p` for general `A` | `gees`, then Julia's triangular power algorithm, whose square-root steps can call `trsyl` | Colmat (`gees`), Previous (`trsyl`) |
+| `A^p` with non-integer real `p` for general `A` | `gees`, then `sqrt` when the fractional part of `p` is 0.5 and Julia's triangular power algorithm otherwise; the square-root steps of either can call `trsyl` | Colmat (`gees`), Previous (`trsyl`) |
 | `A^n` with integer `n` | Repeated matrix products (`gemm`); `inv` for negative `n` | Colmat |
 | `sylvester(A, B, C)`, `lyap(A, C)` | `gees`, `trsyl` | Colmat (`gees`), Previous (`trsyl`) |
 | Trigonometric and hyperbolic matrix functions | Built from `exp`, `schur`, or `eigen` | As for those functions |
