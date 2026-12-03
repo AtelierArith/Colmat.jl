@@ -1,8 +1,9 @@
 # Getting started
 
-Complete the build described in [Installation](@ref) and run the examples in a new Julia process.
+Build the package as described in [Installation](installation.md), then start a new Julia
+process.
 
-## Computing with ordinary arrays
+## Load Colmat and compute
 
 ```jldoctest
 julia> using Colmat, LinearAlgebra
@@ -22,16 +23,10 @@ julia> dot(x, x) == 13.0
 true
 ```
 
-Inputs and results are ordinary `Matrix` / `Vector` values. There is no operation that
-converts a matrix to a Colmat-specific type, and Julia still owns the matrix memory.
-Julia has specialized paths for small products such as the 2×2 example above.
+The arguments and results are ordinary `Matrix` and `Vector` values, and Julia owns their
+memory. Colmat borrows the buffers only for the duration of each call.
 
-## Checking the forwarding targets
-
-`BLAS.get_config()` shows the loaded libraries. See [What happens when you load Colmat?](manual/loading.md)
-for how to inspect the forwarding target of a specific routine, such as double-precision GEMM.
-
-## Operations that use LAPACK
+Factorizations and solves work the same way.
 
 ```jldoctest
 julia> using Colmat, LinearAlgebra
@@ -43,7 +38,47 @@ true
 
 julia> F = svd(A); F.U * Diagonal(F.S) * F.Vt ≈ A
 true
+
+julia> E = eigen(Symmetric(A)); A * E.vectors ≈ E.vectors * Diagonal(E.values)
+true
 ```
 
-These LU and SVD drivers connect to colmat-rs factorizations and solves.
-The forwarding boundary is described in [Backends and fallbacks](@ref).
+## Confirm that Colmat is running a routine
+
+`BLAS.get_config()` lists the libraries registered with libblastrampoline (LBT), the
+library through which Julia calls BLAS and LAPACK. To see which library serves one
+routine, ask LBT for the provider of its symbol. Double-precision matrix multiplication is
+`dgemm_`, and LU factorization is `dgetrf_`.
+
+```jldoctest
+julia> using Colmat, LinearAlgebra
+
+julia> interface = sizeof(LinearAlgebra.BlasInt) == 8 ? :ilp64 : :lp64;
+
+julia> uses_colmat(symbol) = realpath(BLAS.lbt_find_backing_library(symbol, interface).libname) == realpath(Colmat.backend_library());
+
+julia> uses_colmat("dgemm_"), uses_colmat("dgetrf_")
+(true, true)
+```
+
+Julia's OpenBLAS usually remains in the list as well. It serves the routines Colmat does
+not supply. [What happens when you load Colmat?](manual/loading.md) describes the details.
+
+## Set the number of threads
+
+Use the standard `LinearAlgebra` function. It configures Colmat and the other loaded
+libraries together.
+
+```julia
+BLAS.set_num_threads(4)
+```
+
+[Thread settings](manual/threading.md) explains how Colmat uses this number.
+
+## Next steps
+
+- [Guide for linear algebra users](manual/linear-algebra.md) shows which library runs
+  each kind of computation.
+- [Backends and fallbacks](manual/backend.md) explains what happens to routines and
+  options that Colmat does not handle itself.
+- [Public API](reference/api.md) documents the four configuration functions.

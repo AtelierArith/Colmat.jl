@@ -1,117 +1,126 @@
-# Development
+# Development workflow
 
-## Layout
+This page covers the day-to-day tasks of working on Colmat.jl: building, the pinned Rust
+source, formatting, and the documentation. The other pages of the developer guide go
+deeper:
 
-- `src/Colmat.jl`: the module and load-time initialization.
-- `src/backend.jl`: LBT registration, library location, and thread settings.
-- `deps/rust/src/abi.rs`: LP64 / ILP64 Fortran BLAS entry points.
-- `deps/rust/src/cblas.rs` and `deps/rust/src/lapacke/`: the C interfaces to BLAS and LAPACK.
-- `deps/rust/src/lib.rs`: the Rust fallback registry.
-- `deps/rust/src/kernels.rs`: array borrowing and Rust computation.
-- `deps/rust/src/threading.rs`: per-OS-thread pools and thread settings.
-- `deps/upstream.toml` / `deps/rust/Cargo.lock`: pins for the source and dependencies.
+- [Architecture](developer/architecture.md): the layers and the source map.
+- [How Colmat registers with LBT](developer/loading.md): what `load_backend` does.
+- [Adding and changing routines](developer/adding-routines.md).
+- [Tests and execution evidence](developer/testing.md).
 
-See [How Colmat registers with LBT](developer/loading.md) for the load-time call path.
+## Repository layout
 
-## Verification
+| Path | Contents |
+|---|---|
+| `src/Colmat.jl`, `src/backend.jl` | The Julia package: module definition, LBT registration, fallback table, thread functions |
+| `deps/build.jl`, `deps/Project.toml` | The build script and its Julia dependencies |
+| `deps/upstream.toml` | Repository and revision of the pinned colmat-rs source |
+| `deps/rust/` | The `colmat-blas` crate: the BLAS / LAPACK / CBLAS / LAPACKE adapter |
+| `deps/colmat-rs/` | Checkout of colmat-rs, created by the build (not tracked) |
+| `deps/usr/lib/` | The installed shared library (not tracked) |
+| `test/` | Julia tests, grouped in `test/groups/`, and the ABI evidence recorder |
+| `docs/src/` | This manual (`en/`, `ja/`), shared reports (`reference/`), and generated data (`assets/`) |
+| `docs/*.py`, `docs/lbt-capabilities.json`, `docs/tests/` | The symbol inventory generator, its inputs, and its tests |
+| `docs/audits/` | Records of individual verification and audit work |
+| `benchmarks/` | Backend comparison and audit benchmarks |
+| `examples/poc.jl` | The example that CI runs after the tests |
+
+The root `Project.toml` declares a workspace with the `test` and `docs` projects, so all
+three share the root `Manifest.toml`.
+
+## Build and rebuild
+
+```sh
+julia --project -e 'using Pkg; Pkg.instantiate(); Pkg.build("Colmat")'
+```
+
+`Pkg.build` runs `deps/build.jl`; [Installation](installation.md#What-the-build-does)
+lists its steps. While iterating on the Rust adapter you can run the same Cargo command
+directly and copy the library yourself:
+
+```sh
+cargo build --release --locked --manifest-path deps/rust/Cargo.toml
+cp deps/rust/target/release/libcolmat_blas.so deps/usr/lib/   # .dylib on macOS
+```
+
+Start a new Julia process after replacing the library. A running process keeps the
+library it opened.
+
+## Checks before a pull request
 
 ```sh
 cargo fmt --manifest-path deps/rust/Cargo.toml --check
 cargo test --manifest-path deps/rust/Cargo.toml --locked
-julia --project -e 'using Pkg; Pkg.build("Colmat"); Pkg.test()'
+python3 -m unittest discover -s docs/tests -v
+julia --project -e 'using Pkg; Pkg.test()'
+julia --project examples/poc.jl
 ```
 
-`Pkg.test()` runs the Julia test groups in up to four worker processes. Each worker
-has its own libblastrampoline configuration. A full run combines the ABI call
-records from all groups and validates coverage before writing
-`test-output/abi-execution.toml`.
+These are the steps of `.github/workflows/ci.yml`, which runs them on Linux and macOS.
+The documentation workflow additionally builds this manual.
+[Tests and execution evidence](developer/testing.md) explains the test suite, including
+the fact that a change to hashed sources requires refreshing the committed evidence.
 
-```sh
-julia --project -e 'using Pkg; Pkg.test(; test_args=["--list"])'
-julia --project -e 'using Pkg; Pkg.test(; test_args=["structured_lapack"])'
-COLMAT_TEST_SERIAL=true julia --project -e 'using Pkg; Pkg.test()'
-```
+Julia code is formatted with JuliaFormatter in Blue style (`.JuliaFormatter.toml`). Rust
+code is formatted with `cargo fmt`; CI rejects unformatted Rust.
 
-The second command runs one group. Run the full suite from a clean Git checkout to
-validate ABI coverage and write the evidence artifact.
+## Updating the pinned Rust source
 
-The tests check both LP64 and ILP64 forwarding targets, reference computations with
-scalar loops, transposes and complex conjugation, padding, negative strides, zero
-coefficients, empty arrays, triangular operations, thread settings, and LAPACK fallbacks.
-The standard Julia BLAS tests also run with the same process-wide forwarding configuration.
+Colmat builds against one exact colmat-rs commit.
 
-The old ledger and reproducers have been removed from the current documentation.
-[The 0.2 redesign](@ref) explains how to consult the Git history.
+1. Check out the desired commit in `deps/colmat-rs`.
+2. Set `revision` in `deps/upstream.toml` to that commit.
+3. Update `deps/rust/Cargo.lock` if dependencies changed
+   (`cargo update --manifest-path deps/rust/Cargo.toml` for the affected packages).
+4. Build, then run the Rust and Julia tests in a new Julia process.
+5. Regenerate the symbol inventory and the execution evidence, because both record the
+   native revision; see [Tests and execution evidence](developer/testing.md).
 
-## Updating upstream
+Do not put Colmat.jl-side fixes into the `deps/colmat-rs` checkout. The build stops when
+tracked files there are modified, and such changes would not reach other users.
 
-Check out `deps/colmat-rs` at the desired commit and update the revision in
-`deps/upstream.toml` to the same value. Update `Cargo.lock` if needed, then build and test.
-Do not mix package-side fixes into the dependency checkout.
+## Building the documentation
 
-After rewriting the shared library, verify with a new Julia process.
-
-
-## Adding a BLAS symbol
-
-Provide matching LP64 and ILP64 entry points in `abi.rs` and connect them to the
-computation in `kernels.rs`. Follow the routine-specific conventions for complex
-coefficients and return values, negative strides, zero coefficients, and conditions
-under which unreferenced triangular parts or the unit diagonal must not be read.
-
-Borrow Julia arrays only for the duration of the call; do not transfer ownership to Rust
-or keep pointers until the next call. Verify the forwarding target and the results through
-both LBT and the native ABI, and update [BLAS coverage](@ref) at the same time.
-
-If a LAPACK routine delegates to an existing ILP64 implementation via the shared
-fallback registry, keep the group number and slot order in `src/backend.jl` in sync
-with the Rust registry and the routine's adapter.
-
-## Verifying the documentation
+The manual uses Documenter.jl with DocumenterVitepress.jl. Building it loads Colmat, so
+the shared library must be built first.
 
 ```sh
 julia --project=docs -e 'using Pkg; Pkg.instantiate(; workspace=true)'
 julia --project=docs docs/make.jl
+npm --prefix docs exec -- vitepress preview docs/build/.documenter --port 8000
 ```
 
-The documentation build checks for missing public API entries and runs the doctests.
-The doctest for the supported-symbol count cross-checks the documentation against the
-actual LBT registrations.
-The public examples can also be run with `examples/poc.jl`.
+The last command serves a local preview at `http://127.0.0.1:8000`. `docs/make.jl` deploys
+only when called with `--deploy`, which the documentation workflow does for pushes to
+`main` and for version tags.
 
+Rules for editing the manual:
 
-## Updating the measured mapping
+- **Keep both languages in step.** Every guide exists at the same relative path under
+  `docs/src/en/` and `docs/src/ja/`. Add, move, or delete pages in both.
+- **Register pages in `docs/make.jl`.** Keep the order of the top-level groups (index,
+  English, 日本語, shared reports): `docs/src/.vitepress/config.mts` reads the sidebar
+  groups by position and expects each language's home page first.
+- **Keep old URLs alive.** When a page that was published without a language prefix moves,
+  list it in `movedPages` in `config.mts`, which generates redirect pages.
+- **Docstrings appear once.** The `@docs` block is on the English
+  [Public API](reference/api.md) page. The Japanese page describes the same functions in
+  prose and links there.
+- **Keep doctest output independent of the platform.** The documentation workflow runs on
+  Linux, and contributors build on other systems. Do not show library file names, CPU
+  counts, or thread counts in `jldoctest` output. Compare against
+  `Colmat.backend_library()` instead.
+- **Do not edit generated files by hand.** `docs/src/reference/lbt-inventory.md` and the
+  files in `docs/src/assets/` are written by `docs/generate_lbt_inventory.py`. The opening
+  table of `docs/src/reference/support-matrix.md` comes from `test/support_matrix.jl`.
 
-[Measured Julia API mapping](@ref) begins with a table generated by running operations on
-ordinary arrays and checking the LBT forwarding targets. Generate the table into a temporary
-file, then replace the opening measurement section. Keep the historical verification addenda
-that follow it.
+The documentation build fails on a public name without a docstring entry and on a failing
+doctest. One doctest on the [coverage page](reference/coverage.md) compares the documented
+number of registered symbols with the live LBT tables.
 
-```sh
-julia --project=test test/support_matrix.jl --output=/tmp/colmat-support-matrix.md
-```
+## Benchmarks
 
-Run `Pkg.build("Colmat")` before generating it, and use a new Julia process.
-The probe is also part of `Pkg.test()`, but the ordinary test run does not overwrite the
-documentation. The generated version is a snapshot recording the verified Julia version,
-platform, and source commit. Keep separate what the Rust side provides, what is callable
-from Julia, and what Colmat handles.
-
-
-## Auditing all LBT symbols
-
-```sh
-python3 docs/generate_lbt_inventory.py
-julia --project=test test/lbt_inventory.jl
-```
-
-Python 3.11 or later is needed only to regenerate this audit, not for ordinary builds or
-loads. `docs/lbt-capabilities.json` manages the evidence and restrictions for the public
-API, and all canonical LBT names are emitted to a TSV. Unclassified helper functions are
-also recorded in the list of routines without an independent public API rather than omitted.
-`test/lbt_inventory.jl` checks that the recorded set matches the actual LBT symbol set,
-that there are no duplicates, and that both ABI registration columns match the live tables.
-
-`deps/generate_symmetric.py` generates concrete C signatures for each precision and
-integer ABI of the self-adjoint EVD into `lapack_symmetric.rs`. After changing it, run
-Rustfmt on the generated output.
+`benchmarks/run.sh` compares Colmat with other backends, one process per backend and
+thread count. `benchmarks/README.md` describes the options and the output files. Use the
+same element type, sizes, and thread counts when you compare, and state the hardware.

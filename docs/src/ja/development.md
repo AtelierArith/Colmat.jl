@@ -1,97 +1,124 @@
-# 開発手順
+# 開発の進め方
+
+このページでは、Colmat.jl の開発で日常的に行う作業を扱います。ビルド、固定している Rust ソース、
+書式、ドキュメントです。開発者ガイドの他のページでは、次の内容を詳しく説明します。
+
+- [アーキテクチャ](developer/architecture.md): 層構造とソースコードの対応
+- [Colmat を LBT に登録する仕組み](developer/loading.md): `load_backend` が行うこと
+- [ルーチンの追加と変更](developer/adding-routines.md)
+- [テストと実行の検証記録](developer/testing.md)
 
 ## リポジトリの構成
 
-- `src/Colmat.jl` はモジュールと読み込み時の初期化を定義します。
-- `src/backend.jl` は共有ライブラリの場所、LBT への登録、スレッド設定を管理します。
-- `deps/rust/src/abi.rs` は Fortran BLAS の LP64・ILP64 エントリーポイントを含みます。
-- `deps/rust/src/cblas.rs` と `deps/rust/src/lapacke/` は BLAS・LAPACK の C インターフェースを実装します。
-- `deps/rust/src/lib.rs` は Rust 側のフォールバックを管理します。
-- `deps/rust/src/kernels.rs` は配列の借用と Rust 側の計算を実装します。
-- `deps/rust/src/threading.rs` は OS スレッドごとのプールと並列幅を管理します。
-- `deps/upstream.toml` と `deps/rust/Cargo.lock` はソースと依存関係を固定します。
+| パス | 内容 |
+|---|---|
+| `src/Colmat.jl`、`src/backend.jl` | Julia パッケージ本体。モジュールの定義、LBT への登録、フォールバックの表、スレッド設定関数 |
+| `deps/build.jl`、`deps/Project.toml` | ビルドスクリプトと、それが使う Julia の依存関係 |
+| `deps/upstream.toml` | 固定している colmat-rs ソースのリポジトリとリビジョン |
+| `deps/rust/` | `colmat-blas` クレート。BLAS・LAPACK・CBLAS・LAPACKE のアダプター |
+| `deps/colmat-rs/` | colmat-rs のチェックアウト。ビルドが作成します（Git の追跡対象外） |
+| `deps/usr/lib/` | インストールされた共有ライブラリ（Git の追跡対象外） |
+| `test/` | Julia のテスト。`test/groups/` でグループ分けしています。ABI の実行記録の仕組みも含みます |
+| `docs/src/` | このマニュアル（`en/`、`ja/`）、共通のレポート（`reference/`）、生成データ（`assets/`） |
+| `docs/*.py`、`docs/lbt-capabilities.json`、`docs/tests/` | シンボル一覧の生成スクリプト、その入力、そのテスト |
+| `docs/audits/` | 個別の検証・監査作業の記録 |
+| `benchmarks/` | バックエンドの比較と監査用のベンチマーク |
+| `examples/poc.jl` | CI がテストの後に実行する例 |
 
-読み込み時の経路については[Colmat を LBT に登録する仕組み](developer/loading.md)を参照してください。
+ルートの `Project.toml` は、`test` と `docs` のプロジェクトを含むワークスペースを宣言しています。
+そのため、3 つのプロジェクトはルートの `Manifest.toml` を共有します。
 
-## 検証
+## ビルドと再ビルド
+
+```sh
+julia --project -e 'using Pkg; Pkg.instantiate(); Pkg.build("Colmat")'
+```
+
+`Pkg.build` は `deps/build.jl` を実行します。その手順は
+[インストール](installation.md#ビルドが行うこと)に示しています。Rust のアダプターを繰り返し
+修正している間は、同じ Cargo のコマンドを直接実行し、ライブラリを自分でコピーしても構いません。
+
+```sh
+cargo build --release --locked --manifest-path deps/rust/Cargo.toml
+cp deps/rust/target/release/libcolmat_blas.so deps/usr/lib/   # macOS では .dylib
+```
+
+ライブラリを置き換えた後は、新しい Julia プロセスを起動してください。
+実行中のプロセスは、開いたときのライブラリを使い続けます。
+
+## プルリクエストの前に確認すること
 
 ```sh
 cargo fmt --manifest-path deps/rust/Cargo.toml --check
 cargo test --manifest-path deps/rust/Cargo.toml --locked
-julia --project -e 'using Pkg; Pkg.build("Colmat"); Pkg.test()'
+python3 -m unittest discover -s docs/tests -v
+julia --project -e 'using Pkg; Pkg.test()'
+julia --project examples/poc.jl
 ```
 
-`Pkg.test()` は Julia のテストグループを既定で最大 4 つのワーカープロセスで実行します。
-ワーカーはそれぞれ独自の LBT 設定を持ちます。
-全体を実行すると、グループごとの ABI 呼び出し記録を集約して対応範囲を検証し、
-`test-output/abi-execution.toml` に書き出します。
+これらは `.github/workflows/ci.yml` の手順で、CI は Linux と macOS で実行します。
+ドキュメントのワークフローは、これに加えてこのマニュアルをビルドします。
+テストスイートについては[テストと実行の検証記録](developer/testing.md)で説明します。
+ハッシュ対象のソースを変更したときは、コミット済みの検証記録の更新が必要になる点もそこで扱います。
 
-```sh
-julia --project -e 'using Pkg; Pkg.test(; test_args=["--list"])'
-julia --project -e 'using Pkg; Pkg.test(; test_args=["structured_lapack"])'
-COLMAT_TEST_SERIAL=true julia --project -e 'using Pkg; Pkg.test()'
-```
+Julia のコードは JuliaFormatter の Blue スタイル（`.JuliaFormatter.toml`）で整形します。
+Rust のコードは `cargo fmt` で整形します。CI は、整形されていない Rust のコードを受け付けません。
 
-2 番目のコマンドは 1 グループだけを実行します。
-ABI の対応範囲を検証して実行記録を書き出すには、追跡ファイルに変更のない Git チェックアウトで全グループを実行します。
+## 固定している Rust ソースを更新する
 
-テストは LP64・ILP64 の転送先、スカラー演算の参照値、転置と複素共役、パディング、
-負のストライド、ゼロ係数、空の配列、三角行列の演算、スレッド設定、LAPACK のフォールバックを検証します。
-Julia 標準の BLAS テストも、同じプロセス内の転送設定で実行します。
-旧版の記録の参照方法は[バージョン 0.2 の設計変更](migration.md)にあります。
+Colmat は、colmat-rs の特定の 1 コミットに対してビルドします。
 
-## 上流の更新
+1. `deps/colmat-rs` で目的のコミットをチェックアウトします。
+2. `deps/upstream.toml` の `revision` を、そのコミットに書き換えます。
+3. 依存関係が変わった場合は `deps/rust/Cargo.lock` を更新します
+   （該当するパッケージに対して `cargo update --manifest-path deps/rust/Cargo.toml`）。
+4. ビルドし、新しい Julia プロセスで Rust と Julia のテストを実行します。
+5. シンボル一覧と実行の検証記録を再生成します。どちらもネイティブ側のリビジョンを記録しているためです。
+   [テストと実行の検証記録](developer/testing.md)を参照してください。
 
-`deps/colmat-rs` を目的のコミットでチェックアウトし、`deps/upstream.toml` も同じリビジョンに更新します。
-必要に応じて `Cargo.lock` を更新し、ビルドとテストを実行します。
-Colmat.jl 側の修正は、依存先の作業ツリーと分けてください。
-共有ライブラリを再ビルドしたら、新しい Julia プロセスで検証します。
+Colmat.jl 側の修正を `deps/colmat-rs` のチェックアウトに入れないでください。
+追跡対象のファイルが変更されているとビルドは停止しますし、そうした変更は他の利用者に届きません。
 
-## BLAS シンボルの追加
+## ドキュメントをビルドする
 
-`abi.rs` に LP64 と ILP64 のエントリーポイントを用意し、`kernels.rs` の計算につなぎます。
-複素数の係数と戻り値、負のストライド、ゼロ係数、三角行列の未使用領域や単位対角を読み取らない条件など、
-各ルーチンの呼び出し規約を守ります。
-
-Julia の配列は呼び出しの間だけ借用します。Rust 側へ所有権を移したり、呼び出し後までポインターを保存したりしないでください。
-LBT 経由と共有ライブラリの直接呼び出しの両方で転送先と結果を確認し、[BLAS の対応範囲](reference/coverage.md)を更新します。
-
-LAPACK ルーチンが共通のフォールバック登録を使って既存の ILP64 実装に処理を委譲する場合は、
-`src/backend.jl` のグループ番号とスロットの順序を、Rust 側の登録処理およびルーチンの互換層とそろえます。
-
-## ドキュメントの検証
+このマニュアルは Documenter.jl と DocumenterVitepress.jl を使います。ビルド時に Colmat を読み込むので、
+先に共有ライブラリをビルドしておく必要があります。
 
 ```sh
 julia --project=docs -e 'using Pkg; Pkg.instantiate(; workspace=true)'
 julia --project=docs docs/make.jl
+npm --prefix docs exec -- vitepress preview docs/build/.documenter --port 8000
 ```
 
-ビルド時には公開 API の掲載漏れを検査し、両言語の doctest を実行します。
-シンボル数を検証する doctest は、実際の LBT 登録を照合します。
-公開例は `examples/poc.jl` でも実行できます。
+最後のコマンドは、`http://127.0.0.1:8000` でローカルのプレビューを表示します。
+`docs/make.jl` がデプロイを行うのは `--deploy` を付けて呼んだときだけで、ドキュメントのワークフローが
+`main` へのプッシュとバージョンタグに対してそうします。
 
-## 計測結果と LBT の対応表の更新
+マニュアルを編集するときの規則は次のとおりです。
 
-Julia API の対応表を更新するには、ビルド後に新しい Julia プロセスで計測します。
-次のコマンドで Markdown を一時ファイルに出力し、
-[共有の計測結果](../reference/support-matrix.md)の冒頭の計測表を更新します。
-後半には、個別の検証記録が続きます。
+- **両方の言語をそろえる。** すべてのガイドは、`docs/src/en/` と `docs/src/ja/` の同じ相対パスにあります。
+  ページの追加、移動、削除は両方で行ってください。
+- **ページを `docs/make.jl` に登録する。** 最上位のグループの順序（index、English、日本語、共通レポート）は
+  変えないでください。`docs/src/.vitepress/config.mts` がサイドバーのグループを位置で読み取っており、
+  各言語の最初の項目がホームページであることも前提にしています。
+- **古い URL を残す。** 言語の接頭辞なしで公開されていたページを移動するときは、`config.mts` の
+  `movedPages` に追加してください。リダイレクト用のページが生成されます。
+- **docstring は 1 か所にだけ載せる。** `@docs` ブロックは英語の
+  [Public API](../en/reference/api.md) ページにあります。日本語のページは同じ関数を文章で説明し、
+  そこへリンクします。
+- **doctest の出力をプラットフォームに依存させない。** ドキュメントのワークフローは Linux で動き、
+  開発者は他の環境でもビルドします。`jldoctest` の出力に、ライブラリのファイル名、CPU 数、スレッド数を
+  出さないでください。代わりに `Colmat.backend_library()` と比較します。
+- **生成されたファイルを手で編集しない。** `docs/src/reference/lbt-inventory.md` と
+  `docs/src/assets/` のファイルは `docs/generate_lbt_inventory.py` が書き出します。
+  `docs/src/reference/support-matrix.md` の冒頭の表は `test/support_matrix.jl` が生成します。
 
-```sh
-julia --project=test test/support_matrix.jl --output=/tmp/colmat-support-matrix.md
-```
+公開名に対応する docstring の掲載がない場合と、doctest が失敗した場合、ドキュメントのビルドは失敗します。
+[対応範囲のページ](reference/coverage.md)の doctest の一つは、ドキュメントに書いた登録シンボル数を、
+実際の LBT の表と照合します。
 
-LBT の全シンボルを対象とした監査表は、次の手順で更新して検証します。
-再生成には Python 3.11 以降が必要です。
+## ベンチマーク
 
-```sh
-python3 docs/generate_lbt_inventory.py
-julia --project=test test/lbt_inventory.jl
-```
-
-`docs/lbt-capabilities.json` に公開 API についての根拠と制約を記録し、
-標準シンボルを TSV に出力します。`test/lbt_inventory.jl` は重複の有無と、
-シンボル集合および LP64・ILP64 の登録状況が実際の LBT と一致することを確認します。
-
-`deps/generate_symmetric.py` は自己随伴固有値分解の型と整数 ABI ごとの C シグネチャを
-`lapack_symmetric.rs` に出力します。スクリプトを変更して再生成したら、出力に Rustfmt を実行してください。
+`benchmarks/run.sh` は、バックエンドとスレッド数の組ごとに 1 プロセスを使って、Colmat を
+他のバックエンドと比較します。オプションと出力ファイルは `benchmarks/README.md` に書いてあります。
+比較するときは要素型、サイズ、スレッド数をそろえ、ハードウェアを明記してください。

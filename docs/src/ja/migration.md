@@ -1,28 +1,32 @@
 # バージョン 0.2 の設計変更
 
-バージョン 0.2 では、Colmat を Julia と Rust のバインディングから BLAS バックエンドへ変更しました。
-専用の配列型を使う旧 API は廃止されました。移行時は次の表を参照してください。
+バージョン 0.2 で、Colmat.jl は Rust の行列型に対する Julia バインディングから、
+BLAS・LAPACK バックエンドへと変わりました。0.1 との後方互換性はありません。
 
-| 以前の使い方 | 現在の使い方 |
+## 変更点
+
+| 0.1 | 0.2 以降 |
 |---|---|
-| `FaerMatrix` や `FaerVector` を作る | 通常の `Matrix` や `Vector` を使う |
-| 専用型で乗算や `mul!` を呼び出す | 通常の配列に対して Base や `LinearAlgebra` の API を使う |
-| `FaerTeam` を使って並列実行する | `BLAS.set_num_threads` または `Colmat.set_num_threads` を使う |
-| `close` や `with_resource` で Rust のハンドルを解放する | Julia が通常の配列を所有・管理する |
-| RustCall でバインディングを生成する | Cargo で BLAS ABI の共有ライブラリをビルドする |
-| 専用の行列分解、疎行列、反復法、NPY の API を使う | 用途に応じて Julia 側の API を選ぶ |
+| `FaerMatrix`・`FaerVector` を作る | 通常の `Matrix`・`Vector` を使う |
+| 専用の型に対して積や `mul!` を呼ぶ | 通常の配列に対して、同じ Base・`LinearAlgebra` の関数を使う |
+| 専用の分解関数 | `LinearAlgebra` の `lu`、`qr`、`cholesky`、`svd`、`eigen`、`schur` |
+| `FaerTeam` を指定して積を計算する | `BLAS.set_num_threads` または `Colmat.set_num_threads` |
+| `close`・`with_resource` で Rust のハンドルを解放する | 解放するものはない。配列は Julia が所有する |
+| RustCall で生成したバインディング | BLAS・LAPACK の ABI を持つ共有ライブラリ。Cargo でビルドする |
+| 疎行列、反復法、NPY の関数 | Colmat の対象外。用途ごとに Julia のパッケージを選ぶ |
 
-通常の配列に対する LU、SVD、一般・自己随伴の固有値分解、Cholesky は、LAPACK ABI を通じて
-colmat-rs に接続しています。詳しい範囲は[バックエンドとフォールバック](manual/backend.md)を参照してください。
+現在のパッケージの公開関数は 4 つで、すべて設定用です。[公開 API](reference/api.md)を参照してください。
 
-## 旧版の資料
+## 古い資料
 
-以前の機能一覧、Issue #1 の計画、RustCall や旧 API の再現コードは、設計変更前の
-コミット `ced1e13bf765f18b44e92317bc053b8e212fed4e` から参照できます。
+以前の設計に属していた機能一覧、Issue #1 の計画、再現コードは、現在のドキュメントには含まれていません。
+これらは Git の履歴に残っており、設計変更の直前のコミット
+`ced1e13bf765f18b44e92317bc053b8e212fed4e` で参照できます。
 
 ```sh
 git show ced1e13bf765f18b44e92317bc053b8e212fed4e:docs/implementation-status.md
 git ls-tree -r --name-only ced1e13bf765f18b44e92317bc053b8e212fed4e docs/reproducers
 ```
 
-旧版のテスト件数や対応状況は、当時の実装に対する記録です。
+これらの記録にあるテスト数や依存リビジョンは、以前の実装に関するものです。
+現在の対応範囲を示すものとして使わないでください。

@@ -80,7 +80,10 @@ Version 0.2 redesigned the package completely. The 0.1 APIs such as `FaerMatrix`
 
 [English manual](docs/src/en/index.md) / [日本語マニュアル](docs/src/ja/index.md)
 
-[Getting started](docs/src/en/getting-started.md) / [What happens when you load Colmat?](docs/src/en/manual/loading.md) /
+[Getting started](docs/src/en/getting-started.md) / [Guide for linear algebra users](docs/src/en/manual/linear-algebra.md) /
+[Background: BLAS, LAPACK, ABI, and LBT](docs/src/en/manual/concepts.md) /
+[What happens when you load Colmat?](docs/src/en/manual/loading.md) /
+[LinearAlgebra API mapping](docs/src/en/reference/julia-api.md) /
 [Development](docs/src/en/development.md) / [Troubleshooting](docs/src/en/troubleshooting.md)
 
 How to consult the old version's material is described in [the 0.2 redesign](docs/src/en/migration.md).
