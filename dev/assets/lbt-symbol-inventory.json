@@ -1,0 +1,29 @@
+{
+  "julia": "1.13.4",
+  "revision": "103d2788c44a62e71e14eadc497387374508f24a",
+  "repository": "https://github.com/tensor4all/colmat-rs.git",
+  "symbols": 5146,
+  "interfaces": {
+    "LAPACKE": 2605,
+    "Fortran": 2329,
+    "CBLAS": 212
+  },
+  "lp64": 3116,
+  "ilp64": 3116,
+  "capability_assessments": {
+    "unverified": 1918,
+    "conditional": 194,
+    "composition": 1303,
+    "representation": 1191,
+    "native": 450,
+    "unsupported": 90
+  },
+  "execution_evidence": {
+    "not_catalogued": 2234,
+    "direct_call_witness": 2912
+  },
+  "execution_source_revision": "08f6b7388d12ce0ff554a1df65ec6aa778475737",
+  "independent_algorithm_assessments": {
+    "not_assessed": 5146
+  }
+}

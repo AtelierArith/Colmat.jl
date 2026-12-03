@@ -1,0 +1,376 @@
+{
+  "baseline_wrapper_revision": "3c850a88a05b3c09eadd84d3722b1704cf1421f1",
+  "baseline_native_revision": "e1c83482f5a61449d30e989808c3ba5f751ec391",
+  "baseline_tsv_sha256": "3ed76587a3ae9834690333efe80bc08804e76d8d464272dfad3028dbe6b0915d",
+  "reassessment_native_revision": "103d2788c44a62e71e14eadc497387374508f24a",
+  "policy_sha256": "cb87f897d583ea49122a8c2cfe8ae727ad09366b9eccbbdde462f63db67f7fc1",
+  "generated_at": "2026-11-26T06:46:44.008006+00:00",
+  "issue_snapshot_saved_at": "2026-11-15T17:50:48.731648+00:00",
+  "issue_snapshot_sha256": "63d3c3890a14ae26d68e67629d6fcf6ab05a9918a95d57a0ae1632d0d8a925fa",
+  "canonical_symbols": 5146,
+  "original_implementation_issue_count": 51,
+  "rook_followup_issue": 372,
+  "summary": {
+    "original_candidates": 2910,
+    "original_positive": 3098,
+    "reassessed_positive": 3138,
+    "additions": [
+      "LAPACKE_chetrf_rook",
+      "LAPACKE_chetrf_rook_work",
+      "LAPACKE_chetrs_rook",
+      "LAPACKE_chetrs_rook_work",
+      "LAPACKE_dsysv_rook",
+      "LAPACKE_dsysv_rook_work",
+      "LAPACKE_dsytrf_rook",
+      "LAPACKE_dsytrf_rook_work",
+      "LAPACKE_dsytrs_rook",
+      "LAPACKE_dsytrs_rook_work",
+      "LAPACKE_ssysv_rook",
+      "LAPACKE_ssysv_rook_work",
+      "LAPACKE_ssytrf_rook",
+      "LAPACKE_ssytrf_rook_work",
+      "LAPACKE_ssytrs_rook",
+      "LAPACKE_ssytrs_rook_work",
+      "LAPACKE_zhetrf_rook",
+      "LAPACKE_zhetrf_rook_work",
+      "LAPACKE_zhetrs_rook",
+      "LAPACKE_zhetrs_rook_work",
+      "chesv_rook_",
+      "chetf2_rook_",
+      "chetrf_rook_",
+      "chetri_rook_",
+      "chetrs_rook_",
+      "dsysv_rook_",
+      "dsytf2_rook_",
+      "dsytrf_rook_",
+      "dsytri_rook_",
+      "dsytrs_rook_",
+      "ssysv_rook_",
+      "ssytf2_rook_",
+      "ssytrf_rook_",
+      "ssytri_rook_",
+      "ssytrs_rook_",
+      "zhesv_rook_",
+      "zhetf2_rook_",
+      "zhetrf_rook_",
+      "zhetri_rook_",
+      "zhetrs_rook_"
+    ],
+    "removed": [],
+    "unverified_original_exclusions": 1918,
+    "additions_by_interface": {
+      "Fortran": 20,
+      "LAPACKE": 20
+    },
+    "baseline_numerical_lapacke": 148
+  },
+  "coverage_tsv_sha256": "ce9bda2871ab0197785371b18a2173175b60d7ff058e63edfa2735c760850faa",
+  "issue_snapshots": [
+    {
+      "number": 264,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/264",
+      "updated_at": "2026-11-14T06:55:27Z",
+      "body_sha256": "99ce17a4ce9ff2514c154f2bcd988c138edab34100c207778ee4e4ed1e2229f5"
+    },
+    {
+      "number": 265,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/265",
+      "updated_at": "2026-11-14T10:11:39Z",
+      "body_sha256": "3cb6f5d65ed82f62acc37caee0c5b4249dee124a9146324107608690212adfc8"
+    },
+    {
+      "number": 266,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/266",
+      "updated_at": "2026-11-14T11:20:13Z",
+      "body_sha256": "e0f7a1c8226fa02355136e31402f53eb05782627d36955b9464249a15e84ec9e"
+    },
+    {
+      "number": 267,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/267",
+      "updated_at": "2026-11-14T11:47:18Z",
+      "body_sha256": "5abeec732d5fb2b87c3dae163c778b148ee32a295afac3f6f1a5f46cca4a0564"
+    },
+    {
+      "number": 268,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/268",
+      "updated_at": "2026-11-14T12:16:25Z",
+      "body_sha256": "0b2287c7908c44d1984aaedca5e8e7dfc6dd550f634ae115d6ed6660750a323b"
+    },
+    {
+      "number": 269,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/269",
+      "updated_at": "2026-11-14T09:02:17Z",
+      "body_sha256": "3f51db9d04ae0b713b29f0996a8fe149bbce89c82ca1f0cc6ea318e65ecb47ef"
+    },
+    {
+      "number": 270,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/270",
+      "updated_at": "2026-11-14T12:28:48Z",
+      "body_sha256": "df31f619567a43068112cc2e7bebe78b39330e515b570b488bc029c031b674cf"
+    },
+    {
+      "number": 271,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/271",
+      "updated_at": "2026-11-14T06:18:55Z",
+      "body_sha256": "56a2b79414a2477bf9a0e7de8e33fd4637c288fe55e855f2452e16f626366e24"
+    },
+    {
+      "number": 272,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/272",
+      "updated_at": "2026-11-14T13:50:17Z",
+      "body_sha256": "a37f56b6f9be6ba74e361615f3beb4955668d8bde9590f12e88ccc64c32a8e8d"
+    },
+    {
+      "number": 273,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/273",
+      "updated_at": "2026-11-14T14:18:45Z",
+      "body_sha256": "ad68b69ae7e242a09b1e875409887b01b28ebc164623dcaeaf557add18e5b0a7"
+    },
+    {
+      "number": 274,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/274",
+      "updated_at": "2026-11-14T14:26:54Z",
+      "body_sha256": "2f6eb48f02679b8ab1fa572672a23a9039ba68f26a21ad604b1d6a632452e72b"
+    },
+    {
+      "number": 275,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/275",
+      "updated_at": "2026-11-14T12:39:05Z",
+      "body_sha256": "c13f15b0acf1e91c8e16cb5f37adca4beef1ee06b7f26d339e083a57a1a40070"
+    },
+    {
+      "number": 276,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/276",
+      "updated_at": "2026-11-14T14:37:15Z",
+      "body_sha256": "e5ece7baff9d811d41a0660fb6d1f158b291f1a61c239265e5e9ef94757f05d0"
+    },
+    {
+      "number": 277,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/277",
+      "updated_at": "2026-11-14T14:49:46Z",
+      "body_sha256": "d348cf04dd2b5e23d772807ac40a68018c5c248a7549c36f3b7a107f5c7809b9"
+    },
+    {
+      "number": 278,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/278",
+      "updated_at": "2026-11-14T15:16:11Z",
+      "body_sha256": "751a5f735fac1d6fe35b1ea816c878dedc1876afcd9ef7df98c6e0aeb0d9f3f5"
+    },
+    {
+      "number": 279,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/279",
+      "updated_at": "2026-11-14T15:56:07Z",
+      "body_sha256": "e58c5928f7b5069561848bb4f1ba90e77df04fb040cbfe554d9b3eac4329cd31"
+    },
+    {
+      "number": 280,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/280",
+      "updated_at": "2026-11-14T17:22:50Z",
+      "body_sha256": "28895a2d4d8409f7f9f03fe2c665d35dcaf3c282840d7948cfdc3ec7fd25730e"
+    },
+    {
+      "number": 281,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/281",
+      "updated_at": "2026-11-15T02:22:10Z",
+      "body_sha256": "2eed0cdc1f2f0640b4d239925bef590b81b2edbe18d33d3a6ed2ced6781de4be"
+    },
+    {
+      "number": 282,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/282",
+      "updated_at": "2026-11-15T02:47:32Z",
+      "body_sha256": "ffdbe03be40b163b8fdf8d62ebbfb320c5774d83d144a0bdcfe697a92c2e204e"
+    },
+    {
+      "number": 283,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/283",
+      "updated_at": "2026-11-15T03:10:35Z",
+      "body_sha256": "ca933a2061ce1ada3afcab4006f2228e85b820bdcb5af6f0ac9db3931784bd0d"
+    },
+    {
+      "number": 284,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/284",
+      "updated_at": "2026-11-15T03:35:35Z",
+      "body_sha256": "e54c64e69f710ec8b286c9d05bebc9535a5e235dbfbc0cd845b490975ff838ee"
+    },
+    {
+      "number": 285,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/285",
+      "updated_at": "2026-11-15T04:23:48Z",
+      "body_sha256": "863e1d3ef4227ad51ab400afb59cf665e998f758211515db55cd711b0880fb31"
+    },
+    {
+      "number": 286,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/286",
+      "updated_at": "2026-11-15T05:22:44Z",
+      "body_sha256": "903b23f69d16993609c1d33d14f7be52563be386be83bbed5d0cbbf7eb405dd1"
+    },
+    {
+      "number": 287,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/287",
+      "updated_at": "2026-11-15T05:40:59Z",
+      "body_sha256": "efc43537326caf565db120634c5aed5a44e4e5b666b1fc20c8b6b268e1501f2b"
+    },
+    {
+      "number": 288,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/288",
+      "updated_at": "2026-11-14T06:19:30Z",
+      "body_sha256": "9ab06292174a9d488a1e030c2643e8c03bfb4b7c04718099746e8ad91e30b6be"
+    },
+    {
+      "number": 289,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/289",
+      "updated_at": "2026-11-14T07:16:35Z",
+      "body_sha256": "9693223f8486a2b4297241902a19053c3c8ae429343c63765d012da18e03fb7e"
+    },
+    {
+      "number": 290,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/290",
+      "updated_at": "2026-11-14T07:03:38Z",
+      "body_sha256": "b381256c6ce4996a2eaa0bac5962fe7e52f437f847d89c90b3070eb77a0881c9"
+    },
+    {
+      "number": 291,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/291",
+      "updated_at": "2026-11-14T07:47:31Z",
+      "body_sha256": "283a6e6d6a67b35c9c1fcd712fe7a21522c1daf67d2eb5aae45274d12acfbc3e"
+    },
+    {
+      "number": 292,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/292",
+      "updated_at": "2026-11-14T13:04:36Z",
+      "body_sha256": "ed37f6d83dc1682b3f23aa50ac9468b5a8216df4c5ba74bc510507d9bfafd7eb"
+    },
+    {
+      "number": 293,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/293",
+      "updated_at": "2026-11-14T08:36:08Z",
+      "body_sha256": "c3f86fd59150ab36f439f2cb35a7136913493a0fcaeab0f7873cfb2bbbfa9070"
+    },
+    {
+      "number": 294,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/294",
+      "updated_at": "2026-11-14T09:19:48Z",
+      "body_sha256": "1c26e5ded60c74c6c522fda668a8556c8af6496eecd9d20f71256ba8ee487a79"
+    },
+    {
+      "number": 295,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/295",
+      "updated_at": "2026-11-15T06:40:55Z",
+      "body_sha256": "c31018cf2528ae1051ea89260ef4e0a236283567c875908849ae07a72eaf4362"
+    },
+    {
+      "number": 296,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/296",
+      "updated_at": "2026-11-15T07:24:27Z",
+      "body_sha256": "8f26937a24ee6c2224d4f761c497e878a3da2498444ce76e1c88bd1900ba3439"
+    },
+    {
+      "number": 297,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/297",
+      "updated_at": "2026-11-15T07:39:17Z",
+      "body_sha256": "290ba98369f2383bfc5c6981be2071dc1e577dfbfaf48e1c1d8bd049776a1fb7"
+    },
+    {
+      "number": 298,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/298",
+      "updated_at": "2026-11-15T08:01:56Z",
+      "body_sha256": "194af17c7872fc27116478d9c512d5987fec6a7d7b0affab4bf82d598340fe77"
+    },
+    {
+      "number": 299,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/299",
+      "updated_at": "2026-11-14T07:29:44Z",
+      "body_sha256": "2df9746bb409840ec2b17f679a854e784468a57ad1c64ec1968e5314e05bd9a7"
+    },
+    {
+      "number": 300,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/300",
+      "updated_at": "2026-11-14T08:54:00Z",
+      "body_sha256": "54a77e5d0afbc7edc988df45152c1536ebf546da0712a7c6db5c51a1dc55b914"
+    },
+    {
+      "number": 301,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/301",
+      "updated_at": "2026-11-14T09:42:40Z",
+      "body_sha256": "0d2cd1a5f6194317bef86e22eb1534d3743fb758ed97ba62b4df2fb5f133fb4f"
+    },
+    {
+      "number": 302,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/302",
+      "updated_at": "2026-11-15T08:33:07Z",
+      "body_sha256": "9ce1908d2268f4aa6133d66f88b8d0326db2c0327f260510e89b286f4557932a"
+    },
+    {
+      "number": 303,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/303",
+      "updated_at": "2026-11-15T09:03:42Z",
+      "body_sha256": "5f40e5a69e458087d07a7aa7e4ec8884ff3ae9e4db884a036edc544add51a5be"
+    },
+    {
+      "number": 304,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/304",
+      "updated_at": "2026-11-14T08:02:33Z",
+      "body_sha256": "69c2e88b7adf191b94593ba1bd701bb7f18efc2698d83447a4cd29388c6ff4ad"
+    },
+    {
+      "number": 305,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/305",
+      "updated_at": "2026-11-15T09:49:17Z",
+      "body_sha256": "47fe36ba45480df413fb98edbbcb091d1bca7100053f9800f69ed11b76600a87"
+    },
+    {
+      "number": 306,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/306",
+      "updated_at": "2026-11-14T06:20:01Z",
+      "body_sha256": "34e2b9da03e561d51bb5044ce6d43a90e47f43f72c01bbb3995451a9104c9b47"
+    },
+    {
+      "number": 307,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/307",
+      "updated_at": "2026-11-15T13:12:18Z",
+      "body_sha256": "a142e4d31100ba2ff33b00483f1cf7d8dfc70428684aabe1e093144ab9eda9d2"
+    },
+    {
+      "number": 308,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/308",
+      "updated_at": "2026-11-15T14:58:20Z",
+      "body_sha256": "2ffb30f1f167bb42dd6c245b0174bb4b43a4cee88586d14f533f8698d27e72c6"
+    },
+    {
+      "number": 309,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/309",
+      "updated_at": "2026-11-15T15:17:38Z",
+      "body_sha256": "906432a9dee527dce51070a76f2511e63ba3b34061073c2b252ef7cb67e17e59"
+    },
+    {
+      "number": 310,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/310",
+      "updated_at": "2026-11-14T08:24:51Z",
+      "body_sha256": "124a4e6617eb2dbb1cb17bfa40f52258332d7b4c1f8bd76a8233fc4fb44749be"
+    },
+    {
+      "number": 311,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/311",
+      "updated_at": "2026-11-15T15:45:48Z",
+      "body_sha256": "b5fd6110a869bdfab1913c6a0667850f60cd1c2802ec6d5f64e4530b6749698b"
+    },
+    {
+      "number": 312,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/312",
+      "updated_at": "2026-11-15T17:30:13Z",
+      "body_sha256": "bcb583c65e229672962e26931675115ae304b58ee0e5089eae95ec25ce954719"
+    },
+    {
+      "number": 313,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/313",
+      "updated_at": "2026-11-14T06:20:07Z",
+      "body_sha256": "bb6b9a47f2bfdee9ff4467a5e5099fec7da691a49d3239cd5af102cb167e63bf"
+    },
+    {
+      "number": 314,
+      "url": "https://github.com/AtelierArith/Colmat.jl/issues/314",
+      "updated_at": "2026-11-14T06:20:08Z",
+      "body_sha256": "83ffdc2d6db029f1028cbaa97f0dfe3ed0cff1a9a67a826ecbdfe5501995d4e1"
+    }
+  ]
+}
