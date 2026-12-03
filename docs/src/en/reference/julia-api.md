@@ -158,7 +158,7 @@ positive definite.
 | `eigvecs(UpperTriangular(A))` | `trevc` † | Colmat |
 | `exp(A)` for general `A` | `gebal`, `gesv`, and matrix products | Colmat |
 | `sqrt(A)`, `log(A)` for general `A` | `gees`, then Julia's triangular algorithms, whose square-root steps can call `trsyl` | Colmat (`gees`), Previous (`trsyl`) |
-| `A^p` with non-integer real `p` for general `A` | `gees`, then Julia's triangular power algorithm | Colmat |
+| `A^p` with non-integer real `p` for general `A` | `gees`, then Julia's triangular power algorithm, whose square-root steps can call `trsyl` | Colmat (`gees`), Previous (`trsyl`) |
 | `A^n` with integer `n` | Repeated matrix products (`gemm`); `inv` for negative `n` | Colmat |
 | `sylvester(A, B, C)`, `lyap(A, C)` | `gees`, `trsyl` | Colmat (`gees`), Previous (`trsyl`) |
 | Trigonometric and hyperbolic matrix functions | Built from `exp`, `schur`, or `eigen` | As for those functions |

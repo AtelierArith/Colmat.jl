@@ -2,7 +2,8 @@
 
 このページでは、マニュアルの他のページで使う用語を説明します。BLAS と LAPACK とは何か、
 ABI とは何か、Julia になぜ libblastrampoline（LBT）が必要なのか、そして Colmat の他に
-どのようなバックエンドパッケージがあるのかを扱います。読まなくても Colmat は使えますが、
+どのようなバックエンドパッケージ（MKL.jl、AOCL.jl、AppleAccelerate.jl、BLISBLAS.jl、PureBLAS.jl）が
+あるのかを扱います。読まなくても Colmat は使えますが、
 読んでおくと他のページが理解しやすくなります。
 
 ## BLAS と LAPACK は仕様である
@@ -165,6 +166,7 @@ Colmat は、BLAS・LAPACK の実装を LBT に登録する Julia パッケー�
 | [AppleAccelerate.jl](https://github.com/JuliaLinearAlgebra/AppleAccelerate.jl) | Apple Accelerate | BLAS と LAPACK。Accelerate にないシンボルには既存の転送先を残します | macOS（ILP64 は 13.4 以降） |
 | [AOCL.jl](https://github.com/JuliaLinearAlgebra/AOCL.jl) | AMD Optimizing CPU Libraries（BLIS と libFLAME） | BLAS と LAPACK | AOCL のバイナリがあるプラットフォーム（Linux x86-64） |
 | [BLISBLAS.jl](https://github.com/JuliaLinearAlgebra/BLISBLAS.jl) | BLIS と、別の LAPACK ライブラリ | BLAS は BLIS、LAPACK は付属のライブラリ | BLIS のバイナリがあるプラットフォーム |
+| [PureBLAS.jl](https://github.com/el-oso/PureBLAS.jl) | なし（ルーチンを Julia で実装） | BLAS と LAPACK。`PureBLAS.activate()` を明示的に呼んだ後に有効 | Julia 1.13。General レジストリには未登録 |
 | Colmat.jl | colmat-rs（Rust） | BLAS と LAPACK の大きな部分集合。残りは元のバックエンドのまま | Linux と macOS でテスト |
 
 ```julia
@@ -172,6 +174,9 @@ using MKL              # Intel oneMKL
 using AppleAccelerate  # Apple Accelerate
 using AOCL             # AMD AOCL
 using Colmat           # colmat-rs
+
+using PureBLAS         # 純粋な Julia 実装。読み込むだけでは何も変わりません
+PureBLAS.activate()    # BLAS・LAPACK を PureBLAS に切り替える
 ```
 
 どれが最も速いかは、プロセッサ、ルーチン、行列のサイズ、スレッド数によって変わります。
@@ -180,10 +185,31 @@ using Colmat           # colmat-rs
 この表の内容は、このページを書いた時点の各パッケージのバージョンに基づきます。
 ライブラリによっては、`BLAS.set_num_threads` に加えて独自のスレッド設定が必要です。
 
+### PureBLAS.jl
+
+[PureBLAS.jl](https://github.com/el-oso/PureBLAS.jl) は、考え方の点で Colmat に最も近いパッケージです。
+どちらも、ベンダー製ライブラリを包むのではなく、新しい言語で書いた実装で既定のライブラリを置き換えます。
+PureBLAS.jl は、BLAS と LAPACK を Julia そのもので実装しています。以下はバージョン 0.1.2 についての説明です。
+
+| | PureBLAS.jl | Colmat.jl |
+|---|---|---|
+| 実装 | Julia | Rust（colmat-rs）。共有ライブラリとしてビルドします |
+| 有効化 | 明示的に `PureBLAS.activate()` を呼びます。`PureBLAS.deactivate()` で元に戻します | `using Colmat` で自動的に行われます |
+| LBT への登録 | 実行中の Julia プロセス内の関数ポインターを 1 つずつ登録します（`lbt_set_forward`）。ILP64 のみ | 共有ライブラリを `lbt_forward` で登録します。LP64 と ILP64 |
+| `BLAS.get_config()` での表示 | 現れません。元から読み込まれていたライブラリが表示されたままです。`PureBLAS.is_active()` で確認します | 整数インターフェースごとに 1 回現れます |
+| スレッド設定 | `PureBLAS.set_num_threads(n)`。Julia のスレッドを使います。`BLAS.set_num_threads` は届きません | `BLAS.set_num_threads(n)` または `Colmat.set_num_threads(n)`。Colmat 自身のスレッドを使います |
+| 直接の利用 | 通常の Julia 関数（`PureBLAS.gemm!` など）としても呼べ、汎用の要素型を受け付けます | BLAS・LAPACK の ABI 経由のみ |
+
+PureBLAS.jl は `BLAS.get_config()` に現れません。PureBLAS.jl が担当するシンボルに対しては、
+`BLAS.lbt_find_backing_library` も `nothing` を返します。背後にライブラリのファイルがないためです。
+何が有効かを調べるには、PureBLAS 自身の状態確認の関数を使ってください。このリポジトリの `benchmarks/backends` ディレクトリは、比較対象のバックエンドに
+PureBLAS.jl を含めています。
+
 ### Colmat の特徴
 
 - **実装言語。** Colmat のカーネルは Rust（colmat-rs）で書かれており、`Pkg.build` でソースから
-  ビルドします。他のパッケージは、ビルド済みのベンダー製ライブラリや C・Fortran のライブラリを配布します。
+  ビルドします。MKL.jl、AOCL.jl、AppleAccelerate.jl、BLISBLAS.jl は、ビルド済みのベンダー製ライブラリや
+  C・Fortran のライブラリを使います。PureBLAS.jl は Julia で書かれています。
 - **部分的な提供を前提とした設計。** MKL.jl、AOCL.jl、BLISBLAS.jl は、読み込み時に LBT の表を消去し、
   BLAS・LAPACK 一式を登録します。Colmat は自分が提供するシンボルだけを置き換え、残りはそのままにします。
   AppleAccelerate.jl も既定では既存の転送先を残しますが、対象は Accelerate にない少数のシンボルです。

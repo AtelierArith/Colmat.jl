@@ -2,7 +2,7 @@
 
 This page explains the terms that the rest of the manual uses: what BLAS and LAPACK are,
 what an ABI is, why Julia needs libblastrampoline (LBT), and which other backend packages
-exist besides Colmat. You can use Colmat without reading it, but it makes the other pages
+exist besides Colmat (MKL.jl, AOCL.jl, AppleAccelerate.jl, BLISBLAS.jl, PureBLAS.jl). You can use Colmat without reading it, but it makes the other pages
 easier to follow.
 
 ## BLAS and LAPACK are specifications
@@ -172,6 +172,7 @@ LBT. They all work the same way from the user's side: load the package, and
 | [AppleAccelerate.jl](https://github.com/JuliaLinearAlgebra/AppleAccelerate.jl) | Apple Accelerate | BLAS and LAPACK; keeps existing targets for symbols Accelerate lacks | macOS (13.4 or later for ILP64) |
 | [AOCL.jl](https://github.com/JuliaLinearAlgebra/AOCL.jl) | AMD Optimizing CPU Libraries (BLIS and libFLAME) | BLAS and LAPACK | Platforms with AOCL binaries (Linux x86-64) |
 | [BLISBLAS.jl](https://github.com/JuliaLinearAlgebra/BLISBLAS.jl) | BLIS, with a separate LAPACK library | BLAS from BLIS and LAPACK from the accompanying library | Platforms with BLIS binaries |
+| [PureBLAS.jl](https://github.com/el-oso/PureBLAS.jl) | None: the routines are written in Julia | BLAS and LAPACK, after an explicit `PureBLAS.activate()` | Julia 1.13; not in the General registry |
 | Colmat.jl | colmat-rs (Rust) | A large subset of BLAS and LAPACK; the rest stays on the previous backend | Linux and macOS are tested |
 
 ```julia
@@ -179,6 +180,9 @@ using MKL              # Intel oneMKL
 using AppleAccelerate  # Apple Accelerate
 using AOCL             # AMD AOCL
 using Colmat           # colmat-rs
+
+using PureBLAS         # pure Julia; loading alone changes nothing
+PureBLAS.activate()    # route BLAS / LAPACK to PureBLAS
 ```
 
 Which one is fastest depends on the processor, the routine, the matrix size, and the
@@ -187,11 +191,33 @@ documentation of each package for its requirements and thread settings. The stat
 in this table describe the package versions current when this page was written; some
 libraries need their own thread configuration in addition to `BLAS.set_num_threads`.
 
+### PureBLAS.jl
+
+[PureBLAS.jl](https://github.com/el-oso/PureBLAS.jl) is the closest relative of Colmat in
+spirit: both replace the default library with an implementation in a modern language
+instead of wrapping a vendor library. PureBLAS.jl implements BLAS and LAPACK in Julia
+itself. The following describes version 0.1.2.
+
+| | PureBLAS.jl | Colmat.jl |
+|---|---|---|
+| Implementation | Julia | Rust (colmat-rs), built into a shared library |
+| Activation | Explicit: `PureBLAS.activate()`, undone by `PureBLAS.deactivate()` | Automatic on `using Colmat` |
+| Registration with LBT | Individual function pointers into the running Julia process (`lbt_set_forward`), ILP64 only | A shared library forwarded with `lbt_forward`, LP64 and ILP64 |
+| Visible in `BLAS.get_config()` | No; the originally loaded library is still listed. Use `PureBLAS.is_active()` | Yes, one entry per integer interface |
+| Thread control | `PureBLAS.set_num_threads(n)`, using Julia threads; `BLAS.set_num_threads` does not reach it | `BLAS.set_num_threads(n)` or `Colmat.set_num_threads(n)`; Colmat's own threads |
+| Direct use | Also callable as ordinary Julia functions (`PureBLAS.gemm!`), which accept generic element types | Only through the BLAS / LAPACK ABI |
+
+PureBLAS.jl does not appear in `BLAS.get_config()`, and
+`BLAS.lbt_find_backing_library` returns `nothing` for a symbol that PureBLAS.jl serves,
+because no library file stands behind it. Use PureBLAS's own status functions to see what
+is active. The repository's `benchmarks/backends` directory includes PureBLAS.jl among the
+compared backends.
+
 ### How Colmat differs
 
 - **Implementation language.** Colmat's kernels are written in Rust (colmat-rs) and built
-  from source by `Pkg.build`. The other packages ship prebuilt vendor or C / Fortran
-  libraries.
+  from source by `Pkg.build`. MKL.jl, AOCL.jl, AppleAccelerate.jl, and BLISBLAS.jl use
+  prebuilt vendor or C / Fortran libraries, and PureBLAS.jl is written in Julia.
 - **Partial coverage by design.** MKL.jl, AOCL.jl, and BLISBLAS.jl clear LBT's table when
   they are loaded and install a complete BLAS / LAPACK. Colmat replaces only the symbols
   it supplies and keeps the rest. AppleAccelerate.jl also keeps existing targets by

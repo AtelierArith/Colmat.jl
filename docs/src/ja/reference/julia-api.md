@@ -154,7 +154,7 @@
 | `eigvecs(UpperTriangular(A))` | `trevc` † | Colmat |
 | 一般行列 `A` の `exp(A)` | `gebal`、`gesv`、行列積 | Colmat |
 | 一般行列 `A` の `sqrt(A)`、`log(A)` | `gees` の後、Julia の三角行列用アルゴリズム。平方根の計算で `trsyl` を呼ぶことがあります | `gees` は Colmat、`trsyl` は元 |
-| 一般行列 `A` の、非整数の実数 `p` に対する `A^p` | `gees` の後、Julia の三角行列のべき乗アルゴリズム | Colmat |
+| 一般行列 `A` の、非整数の実数 `p` に対する `A^p` | `gees` の後、Julia の三角行列のべき乗アルゴリズム。平方根の計算で `trsyl` を呼ぶことがあります | `gees` は Colmat、`trsyl` は元 |
 | 整数 `n` に対する `A^n` | 行列積（`gemm`）の繰り返し。負の `n` では `inv` も | Colmat |
 | `sylvester(A, B, C)`、`lyap(A, C)` | `gees`、`trsyl` | `gees` は Colmat、`trsyl` は元 |
 | 三角関数・双曲線関数の行列関数 | `exp`、`schur`、`eigen` を組み合わせて計算 | それぞれの関数と同じ |

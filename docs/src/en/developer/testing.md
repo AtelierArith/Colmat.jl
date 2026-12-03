@@ -143,9 +143,11 @@ Do not edit hashed files between steps 2 and 5; doing so invalidates the artifac
 When the set of registered symbols changed, the inventory must describe the new
 registration before step 2, because the artifact records the digest of the registration
 columns. The generator validates the existing snapshot, which is stale at that point.
-Move `docs/src/assets/lapack-abi-execution.json` aside, run
-`python3 docs/generate_lbt_inventory.py`, commit the result, and then continue with
-step 2. Steps 3 and 4 restore the snapshot and the execution columns.
+The generator skips that validation when the snapshot file is absent. Move
+`docs/src/assets/lapack-abi-execution.json` aside, run
+`python3 docs/generate_lbt_inventory.py`, move the file back, commit the regenerated
+inventory, and then continue with step 2. The inventory generated this way has empty
+execution columns; steps 3 and 4 replace the snapshot and fill them in again.
 
 ## The symbol inventory
 

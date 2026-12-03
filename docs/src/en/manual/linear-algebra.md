@@ -27,7 +27,7 @@ routine for it. That depends on the array and element types, not on Colmat.
 | `Matrix` / `Vector` of the four types above, and strided views of them such as `view(A, :, 1:2:n)` | BLAS / LAPACK routines, therefore Colmat for the routines it supplies |
 | Wrappers such as `Symmetric`, `Hermitian`, `UpperTriangular`, `Adjoint`, and `Transpose` around those arrays | The structured BLAS / LAPACK routine that `LinearAlgebra` selects for the wrapper |
 | Other element types, for example `BigFloat` or dual numbers | Julia's generic implementations; neither Colmat nor OpenBLAS is called |
-| Integer or rational matrices | Depends on the function: products use generic code, while functions such as `svd`, `eigen`, and `\` convert to floating point first and then reach BLAS / LAPACK |
+| Integer or rational matrices | Depends on the function: products use generic code, while `svd` and `eigen` convert to floating point first and then reach BLAS / LAPACK. `\` does the same for integers and stays exact for rationals |
 | `SparseMatrixCSC` and sparse factorizations | The sparse libraries that Julia selects; loading Colmat does not change that selection |
 | Products of 2×2 or 3×3 matrices, and norms of very short vectors | Julia code that `LinearAlgebra` uses for these small cases |
 
@@ -145,7 +145,7 @@ request therefore does not reduce the work the way a specialized range algorithm
 |---|---|---|
 | `exp(A)` for a general matrix | `gebal`, `gemm`, `gesv` | Colmat |
 | `sqrt(A)`, `log(A)` for a general matrix | `gees` (Schur form), then Julia's triangular algorithms, whose square-root steps can call `trsyl` | Colmat for the Schur form; `trsyl` runs in the previous backend |
-| `A^p` with non-integer real `p` for a general matrix | `gees`, then Julia's triangular power algorithm | Colmat for the Schur form |
+| `A^p` with non-integer real `p` for a general matrix | `gees`, then Julia's triangular power algorithm, which takes triangular square roots and can therefore also call `trsyl` | Colmat for the Schur form; `trsyl` runs in the previous backend |
 | `sylvester(A, B, C)`, `lyap(A, C)` | `gees`, `trsyl` | Colmat for the Schur forms; `trsyl` runs in the previous backend |
 
 For Hermitian input, `exp`, `sqrt`, and `log` use the self-adjoint eigendecomposition
