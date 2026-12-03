@@ -1,32 +1,51 @@
 # トラブルシューティング
 
-## 共有ライブラリが見つからない
+## 最初に確認すること
 
-`Colmat's BLAS library is missing` が表示されたら、使用する Julia プロジェクトでビルドし、Julia を再起動します。
+```julia
+using Colmat, LinearAlgebra
+
+Colmat.backend_library()          # 共有ライブラリのパス
+isfile(Colmat.backend_library())  # true でなければならない
+BLAS.get_config()                 # Colmat が ILP64 と LP64 の両方に現れるはず
+Colmat.get_num_threads(), BLAS.get_num_threads()
+```
+
+特定のルーチンを、特定の整数インターフェースでどのライブラリが担当しているかを調べるには、次を実行します。
+
+```julia
+BLAS.lbt_find_backing_library("dgetrf_", :ilp64)
+```
+
+結果は、LBT の項目の先にあるライブラリを示します。それが Colmat であっても、Colmat が特定の
+オプションを保存済みの実装へ委譲することはあります。
+[バックエンドとフォールバック](manual/backend.md)を参照してください。
+
+## ビルドの問題
+
+### `Colmat's BLAS library is missing`
+
+このチェックアウトの共有ライブラリがビルドされていません。Colmat を使う Julia プロジェクトで
+ビルドし、Julia を再起動してください。
 
 ```julia
 using Pkg
 Pkg.build("Colmat")
 ```
 
-リポジトリを使っていてビルドに失敗した場合は、`deps/build.log` を確認します。
-Git と OS の開発ツールが利用できるか確認します。
-`PATH` 上の Cargo を使っている場合は、対応するバージョンの Rust が選ばれているかも確認してください。
+### ビルドが失敗する
 
-## 共有ライブラリを登録できない
+Colmat のディレクトリにある `deps/build.log` を確認してください。よくある原因は次のとおりです。
 
-`Unsupported Colmat BLAS ABI` が表示された場合は、Julia 側と共有ライブラリの互換層のバージョンが一致していません。
-Colmat を再ビルドして Julia を再起動します。Colmat のシンボルを登録できないという LBT のエラーが出た場合は、
-現在のチェックアウトとプラットフォーム用にビルドした共有ライブラリが配置されているか確認してください。
+- Git が使えない、または初回のビルド中にネットワークに接続できない。
+- `PATH` 上の Cargo が、1.89 より古い Rust ツールチェーンのものである。更新するか、
+  `PATH` から外して RustToolChain.jl のツールチェーンが使われるようにしてください。
+- OS のリンカーまたは C のツールチェーンがない。
 
-既存の ILP64 バックエンドを求めるエラーは、必要な LAPACK ルーチンが読み込み前の設定にないことを示します。
-標準設定の新しい Julia セッションを起動するか、必要な ILP64 LAPACK を提供するバックエンドを先に設定します。
-詳しくは[Colmat を LBT に登録する仕組み](developer/loading.md)を参照してください。
+### `Colmat source is at …; expected …`
 
-## Rust ソースのコミットが一致しない
-
-ビルドでは、チェックアウトの HEAD と `deps/upstream.toml` の指定を照合します。
-次のコマンドで現在の状態を確認できます。
+`deps/colmat-rs` のチェックアウトが、`deps/upstream.toml` で固定したリビジョンになっていません。
+次のコマンドで状態を確認できます。
 
 ```sh
 git -C deps/colmat-rs rev-parse HEAD
@@ -34,30 +53,86 @@ git -C deps/colmat-rs status --short
 cat deps/upstream.toml
 ```
 
-ローカルに変更がある場合は退避してから、指定されたリビジョンで作業ツリーを準備します。
-意図的に依存関係を更新するときは[開発手順](development.md)を参照してください。
+固定したリビジョンをチェックアウトするか、`deps/colmat-rs` を削除して次のビルドでクローンし直してください。
+固定するリビジョンを意図的に更新する場合は、
+[開発の進め方](development.md#固定している-Rust-ソースを更新する)を参照してください。
 
-## OpenBLAS も表示される
+### `Colmat source has local changes`
 
-Colmat が提供しない BLAS・LAPACK ルーチンの転送先は保持されるため、
-`BLAS.get_config()` に複数のライブラリが表示されるのは正常です。
-ライブラリの表示順から個々の転送先は判定できません。
-[GEMM の転送先を確認する例](manual/loading.md)のようにルーチンを指定して確認できます。
+`deps/colmat-rs` の追跡対象のファイルが変更されています。変更を別の場所に保存し、チェックアウトを
+元に戻してください。ビルドは、固定したリビジョンと異なるソースツリーをコンパイルしません。
 
-## 別のバックエンドを読み込んだ後に Colmat を使う
+## 読み込みの問題
 
-並行計算を終えてから `Colmat.load_backend()` を呼び出します。
-切り替えの影響範囲と順序は[バックエンドとフォールバック](manual/backend.md)を参照してください。
+### `Unsupported Colmat BLAS ABI`
 
-## スレッド数が一致しない
+Julia のコードと共有ライブラリが、パッケージの異なるバージョンのものです。
+Colmat を再ビルドし、Julia を再起動してください。
 
-`Colmat.get_num_threads()` は Colmat の設定値を、
-`BLAS.get_num_threads()` は読み込み済みのバックエンドが報告するスレッド数の最大値を返します。
-対応するすべてのバックエンドをまとめて設定するには `BLAS.set_num_threads(n)` を使います。
-詳細は[スレッド設定](manual/threading.md)を参照してください。
+### `Colmat … requires an existing ILP64 … backend`
 
-## 以前の名前が見つからない
+Colmat は LAPACK の一部のオプションを、それまで登録されていたライブラリに委譲します。
+そのライブラリが読み込み時に必要です。メッセージは、ILP64 の担当ライブラリがないルーチン群を示しています。
+標準の 64 ビット版 Julia のセッションでは OpenBLAS がすべてを提供するので、このエラーは
+BLAS の設定が変更されていることを意味します。たとえば、LAPACK を持たないバックエンドを
+`clear=true` で読み込んだ場合や、LP64 だけの構成の場合です。
 
-`FaerMatrix`、`FaerScratch`、`FaerTeam`、`with_resource` などはバージョン 0.2 で廃止されました。
-通常の `Matrix` や `Vector` と `LinearAlgebra` を使います。
-移行の詳細は[バージョン 0.2 の設計変更](migration.md)を参照してください。
+このエラーが起きたとき、LBT の転送表は変更されていません。`using Colmat` の最中に起きた場合は、
+新しい Julia セッションを起動し、完全な ILP64 の LAPACK を提供するバックエンドを Colmat より前に
+読み込んでください。Colmat を読み込んだ後の `Colmat.load_backend()` がこのエラーで失敗した場合は、
+バックエンドの構成を直してから、もう一度 `Colmat.load_backend()` を呼んでください。
+
+### `Could not register Colmat BLAS symbols`
+
+LBT が、ある整数インターフェースについてライブラリ内にシンボルを見つけられませんでした。
+`Colmat.backend_library()` が現在のチェックアウトとプラットフォーム用にビルドしたライブラリであることを
+確認し、再ビルドしてください。
+
+## 実行時の疑問
+
+### `BLAS.get_config()` に OpenBLAS が残っている
+
+これは想定どおりです。OpenBLAS は、Colmat が提供しないルーチンと、Colmat が委譲するオプションを担当します。
+一覧の順序は、ルーチンを実行するライブラリを決めません。このページの冒頭の方法でルーチンを
+問い合わせてください。
+
+### 計算が Colmat を使っていないように見える
+
+次の順に確認してください。
+
+1. 要素型。BLAS・LAPACK に到達するのは `Float32`、`Float64`、`ComplexF32`、`ComplexF64` だけです。
+2. 配列の型。疎行列や、ストライド付きでない配列は別のコードを使います。
+3. サイズ。2×2・3×3 の積と、短いベクトルのノルムは Julia が自分で計算します。
+4. ルーチン。[線型代数ユーザー向けガイド](manual/linear-algebra.md)で調べるか、LBT に問い合わせてください。
+
+### 結果が OpenBLAS とわずかに異なる
+
+丸め誤差程度の違いや、固有ベクトル・特異ベクトルの符号や位相の違いは、バックエンド間で起こりうるものです。
+[数値的に異なりうる点](manual/linear-algebra.md#数値的に異なりうる点)を参照してください。
+それを超えて結果が誤っている場合は、行列、呼び出し、`BLAS.get_config()` の出力を添えて
+Issue を作成してください。
+
+### 別のバックエンドを読み込んだら、そちらに切り替わった
+
+ルーチンは、最後に登録したバックエンドが担当します。並行して動いている数値計算を止めてから、
+`Colmat.load_backend()` を呼んでください。
+
+### スレッド数が一致しない
+
+`Colmat.get_num_threads()` は Colmat の並列幅を返します。`BLAS.get_num_threads()` は、
+読み込み済みの全ライブラリの中で最大の値を返します。すべてを設定するには
+`BLAS.set_num_threads(n)` を使ってください。[スレッド設定](manual/threading.md)を参照してください。
+
+### スレッドが過剰に割り当てられている
+
+BLAS を呼ぶ Julia スレッドごとに、Colmat の専用チームが使われます。外側のループを Julia のスレッドで
+並列化するときは、`BLAS.set_num_threads` で並列幅を下げてください。
+
+### OpenBLAS に戻すには
+
+Colmat を読み込まずに、新しい Julia セッションを起動してください。読み込みを取り消す関数はありません。
+
+### `FaerMatrix` などの古い名前が定義されていない
+
+`FaerMatrix`、`FaerScratch`、`FaerTeam`、`with_resource` などの名前は、バージョン 0.2 で削除しました。
+通常の配列と `LinearAlgebra` を使ってください。[バージョン 0.2 の設計変更](migration.md)を参照してください。

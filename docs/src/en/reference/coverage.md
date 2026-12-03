@@ -1,9 +1,11 @@
-# BLAS coverage
+# BLAS and LAPACK coverage
 
-The correspondence between the results of running the ordinary Julia API and the
-registered targets is documented in [Measured Julia API mapping](@ref).
+This page summarizes which routine families Colmat supplies and how they are computed.
+It is a summary: the authoritative per-symbol status is the generated
+[routine mapping](evidence.md), and the mapping from Julia calls to routines is on the
+[LinearAlgebra API mapping](julia-api.md) page.
 
-## Types and integer ABIs
+## Element types and integer interfaces
 
 | Julia element type | BLAS prefix |
 |---|---|
@@ -12,44 +14,17 @@ registered targets is documented in [Measured Julia API mapping](@ref).
 | `ComplexF32` | `c` |
 | `ComplexF64` | `z` |
 
-The same shared library provides LP64 (32-bit integers) and ILP64 (64-bit integers).
-LP64 Fortran symbols are exposed as `dgemm_` and ILP64 ones as `dgemm_64_`, for example.
-The caller selects the ABI through the symbol it calls. Julia's `LinearAlgebra` uses
-the ABI that matches `LinearAlgebra.BlasInt`.
-The element precision and the width of integer arguments are independent.
+One shared library provides both LP64 (32-bit integers) and ILP64 (64-bit integers).
+The LP64 Fortran symbol of double-precision GEMM is `dgemm_` and the ILP64 symbol is
+`dgemm_64_`. The symbol a caller uses selects the interface; `LinearAlgebra` uses the one
+that matches `LinearAlgebra.BlasInt`. The width of integer arguments is independent of the
+element precision.
 
-## Provided routines
+## Number of registered symbols
 
-This selection of main Fortran BLAS routines is based on `deps/rust/src/abi.rs`.
-"All four types" means the four types in the table above.
-
-| Level | Family | Supported |
-|---|---|---|
-| 1 | `copy`, `swap`, `scal`, `axpy`, `axpby`, `iamax`, `rot`, `rotg` | All four types |
-| 1 | `dot` | The two real types |
-| 1 | `dotu`, `dotc` | The two complex types |
-| 1 | `nrm2`, `asum` | All four types, returning the corresponding real type |
-| 1 | `csscal`, `zdscal`, `csrot`, `zdrot` | Complex arrays with real coefficients |
-| 1 | `amax`, `amin`, `max`, `min`, `sum` | The two real types |
-| 1 | `iamin` | All four types; complex values use abs1 and Fortran 1-based indices |
-| 2 | `gemv`, `symv`, `syr`, `syr2`, `trmv`, `trsv` | All four types |
-| 2 | `ger` | The two real types |
-| 2 | `geru`, `gerc`, `hemv`, `her`, `her2` | The two complex types |
-| 3 | `gemm`, `gemmt`, `gemmtr`, `symm`, `syrk`, `syr2k`, `trmm`, `trsm` | All four types |
-| 3 | `gemm3m`, `hemm`, `herk`, `her2k` | The two complex types |
-
-The actual symbol names for `iamax` are `isamax_` / `idamax_` / `icamax_` / `izamax_`,
-and complex norms and absolute-value sums are `scnrm2_` / `dznrm2_` / `scasum_` / `dzasum_`.
-CBLAS connects the 172 entry points from #271 to LP64 / ILP64 in addition to the six
-pre-existing dot entry points. It converts row/column-major layouts, Cint enums, complex
-coefficient pointers, and 0-based `size_t` indices. This does not mean that every LBT
-CBLAS extension is provided.
-CBLAS GEMM3M composes three native real GEMM operations and allocates temporary storage.
-Intermediate sums can overflow or lose precision; no optimized 3M kernel or speedup is claimed.
-Fortran GEMM3M remains arithmetic-compatible ordinary native complex GEMM.
-
-Colmat registers 3,116 LBT symbols in each integer ABI across Fortran, CBLAS, and
-LAPACKE. To inspect the registration, run:
+Colmat registers 3,116 LBT symbols in each integer interface across Fortran BLAS / LAPACK,
+CBLAS, and LAPACKE. LBT exports 5,146 symbols in Julia 1.13, so the remaining entries keep
+their previous target.
 
 ```jldoctest
 julia> using Colmat, LinearAlgebra
@@ -63,23 +38,106 @@ true
 
 julia> all(length(BLAS.lbt_forwarded_funcs(cfg, l)) == 3116 for l in libs)
 true
+
+julia> length(cfg.exported_symbols)
+5146
 ```
 
-## What remains as a fallback
+To list the symbols themselves:
 
-The tables on this page summarize the main families. The current connection status,
-including additional band/packed families and LAPACK, is in
-[Full LBT and colmat-rs routine mapping](@ref). Routines without a Colmat entry use
-the existing forwarding target for their integer ABI when one is configured.
+```julia
+cfg = BLAS.get_config()
+lib = first(l for l in cfg.loaded_libs if realpath(l.libname) == realpath(Colmat.backend_library()))
+BLAS.lbt_forwarded_funcs(cfg, lib)
+```
+
+## Fortran BLAS
+
+"All four types" means the four types in the table above.
+
+| Level | Family | Types |
+|---|---|---|
+| 1 | `copy`, `swap`, `scal`, `axpy`, `axpby`, `iamax`, `rot`, `rotg` | All four types |
+| 1 | `dot` | The two real types |
+| 1 | `dotu`, `dotc` | The two complex types |
+| 1 | `nrm2`, `asum` | All four types, returning the corresponding real type |
+| 1 | `csscal`, `zdscal`, `csrot`, `zdrot` | Complex arrays with real coefficients |
+| 1 | `amax`, `amin`, `max`, `min`, `sum` | The two real types |
+| 1 | `iamin` | All four types; complex values use `abs1`, and indices are 1-based |
+| 2 | `gemv`, `symv`, `syr`, `syr2`, `trmv`, `trsv` | All four types |
+| 2 | `ger` | The two real types |
+| 2 | `geru`, `gerc`, `hemv`, `her`, `her2` | The two complex types |
+| 2 | Band and packed: `gbmv`, `sbmv`, `spmv`, `tbmv`, `tbsv`, `tpmv`, `tpsv`, `spr`, `spr2` | All four types |
+| 2 | Band and packed Hermitian: `hbmv`, `hpmv`, `hpr`, `hpr2` | The two complex types |
+| 3 | `gemm`, `gemmt`, `gemmtr`, `symm`, `syrk`, `syr2k`, `trmm`, `trsm` | All four types |
+| 3 | `gemm3m`, `hemm`, `herk`, `her2k` | The two complex types |
+
+The symbols of `iamax` are `isamax_`, `idamax_`, `icamax_`, and `izamax_`. Complex norms and
+absolute sums are `scnrm2_`, `dznrm2_`, `scasum_`, and `dzasum_`.
+
+Not registered, among others: the modified Givens rotations `rotm` and `rotmg`, and the
+mixed-precision dot products `dsdot` and `sdsdot`.
+
+## CBLAS
+
+Colmat registers 178 CBLAS entry points per integer interface. The adapters convert
+row-major and column-major layouts, `Cint` enum arguments, complex coefficients passed by
+pointer, and 0-based `size_t` index results, and then use the same computations as the
+Fortran entries. Not every CBLAS extension that LBT exports is supplied.
+
+CBLAS `gemm3m` composes three real GEMM operations and allocates temporary storage.
+Intermediate sums can overflow or lose precision; no optimized 3M kernel or speedup is
+claimed. The Fortran `gemm3m` entries run the ordinary complex GEMM.
+
+## LAPACK
+
+The following families are among the LAPACK routines supplied for both integer
+interfaces. Unless noted, each exists for all four types, with the real `sy` / `or` and
+complex `he` / `un` names counted as one family.
+
+| Area | Families |
+|---|---|
+| LU | `getrf`, `getrf2`, `getf2`, `getrs`, `getri`, `gesv`, `getc2`, `gesc2` |
+| Cholesky | `potrf`, `potrf2`, `potf2`, `potrs`, `potri`, `posv`, `pstrf`, `pstf2`, `lauum` |
+| Symmetric indefinite | `sytrf`, `sytrs`, `sytri`, `sysv` (real), `hetrf`, `hetrs`, `hetri`, `hesv`, and the `_rook` variants |
+| QR, LQ, RQ, QL | `geqrf`, `geqr2`, `geqrt`, `geqrt2`, `geqrt3`, `gemqrt`, `geqp3`, `gelqf`, `gerqf`, `geqlf`, `orgqr` / `ungqr`, `ormqr` / `unmqr`, `orglq` / `unglq`, `ormlq` / `unmlq`, `tzrzf`, `ormrz` / `unmrz`, `geqr`, `gemqr`, `gelq` |
+| Least squares | `gels`, `gelsy`, `gelss`, `gelsd`, `getsls`, `gglse`, `ggglm`, `ggqrf`, `ggrqf` |
+| SVD | `gesdd`, `gesvd`, `gesvdx`, `gesvdq`, `gebrd`, `orgbr` / `ungbr`, `bdsqr`, `bdsdc` (real) |
+| General eigenproblems | `geev`, `geevx`, `gebal`, `gebak`, `gehrd`, `orghr` / `unghr`, `ormhr` / `unmhr`, `hseqr`, `lahqr`, `trevc`, `trevc3` |
+| Schur form | `gees`, `geesx`, `trexc`, `trsen` |
+| Self-adjoint eigenproblems | `syev` / `heev`, `syevd` / `heevd`, `syevr` / `heevr`, `syevx` / `heevx`, `sytrd` / `hetrd`, `orgtr` / `ungtr`, `ormtr` / `unmtr` |
+| Tridiagonal eigenproblems | `steqr`, `sterf`, `stedc`, `stemr`, `stegr`, `stev`, `stevd`, `stevr`, `stevx`, `pteqr` |
+| Generalized eigenproblems | `ggev`, `ggev3`, `gegv`, `ggevx`, `gges`, `gges3`, `ggesx`, `gghrd`, `gghd3`, `hgeqz`, `tgevc`, `tgexc`, `tgsen`, `sygv` / `hegv`, `sygvd` / `hegvd`, `sygvx` / `hegvx` |
+| Band, packed, tridiagonal systems | `gbtrf`, `gbtrs`, `gbsv`, `pbtrf`, `pbtrs`, `pptrf`, `ppsv`, `sptrf` (real), `hptrf`, `gtsv`, `gttrf`, `gttrs`, `ptsv`, `pttrf`, `pttrs`, `tbtrs`, `tptrs`, `tptri` |
+| Triangular | `trtri`, `trtrs` |
+| Auxiliary | `lacpy`, `laset`, `laswp`, `lascl`, `lange`, `lansy`, `lanhe`, `lantr`, `lapmt`, `lapmr`, `larf`, `larfb`, `larfg`, `larft`, `larfx`, `lartg`, `lasr`, `geequ`, `poequ`, `gbequ`, `pbequ`, `trttf`, `tfttr` |
+
+Several of these routines delegate particular options to the previous backend; the table
+in [Backends and fallbacks](../manual/backend.md#Options-delegated-from-inside-Colmat)
+lists them.
+
+Examples of LAPACK routines that are **not** registered: condition estimators (`gecon`,
+`pocon`, `sycon`, `trcon`, …), iterative refinement and expert solvers (`gerfs`, `gesvx`,
+`posvx`, …), complex symmetric indefinite factorizations (`csytrf`, `zsytrf`, …), the
+`_rk` and `_aa` Bunch–Kaufman variants, `trsyl`, `gesvj`, `gejsv`, `ggsvd3`, `stebz`,
+`stein`, `hsein`, `trsna`, `tgsna`, `tgsyl`, `ggbal`, `ggbak`, and environment routines
+such as `lamch` and `ilaenv`.
+
+## LAPACKE
+
+LAPACKE entries exist for the families recorded in the routine mapping, each as the
+high-level function and its `_work` variant. They convert the matrix layout and
+`lapack_int` arguments and call the Fortran entries above. Supplying a family in Fortran
+form does not imply that its LAPACKE form is supplied, and the reverse.
 
 ## Computation paths and temporary storage
 
 | Operation | Current path |
 |---|---|
-| GEMM | Borrows Julia buffers and runs the Rust colmat matrix product |
-| GEMV | Runs the Rust colmat matrix product and copies the result from a temporary vector to the output |
+| GEMM | Borrows Julia buffers and runs the colmat matrix product |
+| GEMV | Runs the colmat matrix product and copies the result from a temporary vector to the output |
 | SYMM / HEMM / TRMM | Expands structured input into temporary storage and runs the matrix product |
-| SYRK / SYR2K / HERK / HER2K | Computes the product in a temporary matrix and writes back to the selected triangle |
+| SYRK / SYR2K / HERK / HER2K | Computes the product in a temporary matrix and writes back the selected triangle |
 | Vector operations, SYMV / HEMV, GER / SYR / HER | Loops in the Rust compatibility layer |
 | TRSV / TRSM | Triangular solves in the Rust compatibility layer; right-side TRSM expands the coefficient matrix temporarily |
 | GETRF / POTRF | Borrows Julia buffers and factors in place |
@@ -88,71 +146,41 @@ the existing forwarding target for their integer ABI when one is configured.
 | GEEV / GEEVX / SYEV / HEEV families | Borrows the input and computes the eigenvalue decomposition; balancing and Schur form construction also run in caller buffers |
 | GGEV / GGHRD families | Borrow the input and write the Schur and Hessenberg forms back to caller buffers |
 | HSEQR / GEES / HGEQZ / GGES families | Borrow the input Hessenberg or triangular matrix and run scaling and block transformations in place; Q/Z are written to the output region |
-| TREXC / LAEXC / TRSEN / GEESX | Use public Schur block moves and the existing GEES, converting block indices, selection order, Q updates, and the intermediate state on rejection; S/SEP and RCONDE/RCONDV use the original ILP64 LAPACK, while integer arrays and callbacks use ABI conversion |
-| TREVC / TREVC3 | Compose the public Schur eigenvector helper, the left side from a reversed transpose/adjoint form, selected columns, and back-transformation; native rejections use the saved original LAPACK |
-| TGEXC / TGEX2 / TGSEN / GGESX | Public QZ reorder and eigenvalue extraction from saved factors; condition and separation estimates use the saved existing ILP64 LAPACK; allocate internal matrices, scratch, and space for integer ABI conversion |
-| Band/packed tridiagonalization and Q formation/application | Compose native tridiagonalization and packed reflector application; AP/TAU interoperate with external LAPACK, and the band path also applies Q on the right of an existing X |
-| GST/GV/GVD/GVX for SBG/HBG/SPG/HPG | Expand band/packed storage into owned matrices and compose triangular/split Cholesky, congruence transformations, full EVD, and range selection; positive ABSTOL, uncertain range boundaries, and native failures use the saved original LAPACK |
+| TREXC / LAEXC / TRSEN / GEESX | Use Schur block moves and the existing GEES, converting block indices, selection order, Q updates, and the intermediate state on rejection; condition and separation estimates use the saved ILP64 LAPACK |
+| TREVC / TREVC3 | Compose the Schur eigenvector helper, the left side from a reversed transpose/adjoint form, selected columns, and back-transformation; native rejections use the saved LAPACK |
+| TGEXC / TGEX2 / TGSEN / GGESX | QZ reordering and eigenvalue extraction from saved factors; condition and separation estimates use the saved ILP64 LAPACK; allocate internal matrices and space for integer conversion |
+| Band / packed tridiagonalization and Q formation / application | Compose native tridiagonalization and packed reflector application |
+| Band / packed generalized self-adjoint drivers | Expand band / packed storage into owned matrices and compose Cholesky, congruence transformations, full EVD, and range selection |
 | GELS / GELSS / GELSD families | Borrow the coefficient matrix and pass it to SVD or QR; expand only the right-hand side into the scaling workspace |
 | PSTRF / PSTF2 | Borrow the caller's triangle; allocate separate work for updating the residual matrix |
 
-At present there is no guarantee that every routine runs without allocation or is faster
-than the existing backend. When comparing performance, measure with the same forwarding
-target, type, matrix size, and thread count.
+There is no guarantee that every routine runs without allocation or is faster than the
+previous backend. When comparing performance, measure with the same forwarding target,
+element type, matrix size, and thread count.
 
-## Native boundary
+## Algorithmic notes
+
+- **Shared factorizations.** `gesdd` and `gesvd` use one native SVD. `syev`, `syevd`,
+  `syevr`, and `syevx` (and the `he` counterparts) use one native self-adjoint
+  eigensolver; the range drivers select from the full decomposition. The individual
+  Netlib algorithms are not reproduced.
+- **QR conventions.** Reflectors and `TAU` / `T` factors are converted to LAPACK's
+  conventions, including the sign and phase conventions of the diagonal of `R`. `geqrt3`
+  uses the common path, not Netlib's recursive algorithm.
+- **Rook pivoting.** The `_rook` routines of the real symmetric and complex Hermitian
+  families use native rook pivoting with conversion to LAPACK's compact `IPIV`. Identical
+  pivot choices to another library are not implied.
+- **Workspace.** The minimum `WORK` sizes of the standard are accepted, and workspace
+  queries are answered where the routine defines one. Adapters can allocate additional
+  internal memory.
+
+## Argument validation at the native boundary
 
 The BLAS ABI is a contract in which the caller passes valid pointers, shapes, leading
-dimensions, strides, and output regions. In addition to the checks in Julia's ordinary
-wrappers, the compatibility layer validates options, dimensions, leading dimensions, and
-zero strides in Level 2/3 calls. Level 1 argument conventions differ by routine.
+dimensions, increments, and output regions. In addition to the checks in Julia's wrappers,
+the compatibility layer validates options, dimensions, leading dimensions, and zero
+increments in Level 2 and Level 3 calls. Level 1 conventions differ by routine.
 
-If argument validation finds a problem, the call returns without computing.
-The native diagnostic function `colmat_blas_last_error()` reads and clears the last
-diagnostic recorded for the calling OS thread. Zero means no diagnostic, and a positive
-value is the number of the invalid argument.
-For low-level GEEVX calls, it records -1 if a required original implementation is not
-configured, and -2 if an integer output of an external implementation is outside the
-caller ABI's range. These are not LAPACK INFO values.
-This is not an API that converts Rust exceptions into Julia exceptions or checks the
-safety of arbitrary raw pointers.
-
-
-## Connected LAPACK
-
-The following driver families are among the LAPACK routines supplied for all four
-types and both integer ABIs. The full mapping covers additional routines, including
-QR, Schur, and structured factorizations.
-
-| Family | Native processing |
-|---|---|
-| GETRF / GETRF2 / GETF2 / GETRS / GETRI / GESV | Partial-pivoting LU and triangular solves |
-| POTRF / POTRF2 / POTF2 / POTRS / POTRI / POSV | LLT and triangular solves |
-| GESDD / GESVD | SVD with full/thin/overwrite conversion |
-| GEEV / GEEVX | General EVD, balancing, left/right eigenvectors, Schur |
-| GGEV / GGEV3 / GEGV / GGEVX | Generalized EVD, homogeneous α/β, left/right eigenvectors |
-| SYEV / HEEV / SYEVD / HEEVD | Self-adjoint EVD |
-| SYEVR / HEEVR | Range selection from the full self-adjoint EVD |
-
-The real SY families and the complex HE families count as the same family per type.
-GEEVX condition estimation is delegated to the saved original backend, converting
-integers to ILP64 if no original LP64 implementation exists. An original ILP64 GEEVX for
-all four types is required before registration. The native support is `SENSE=N`.
-For GGEVX, `BALANC=N/SENSE=N` is native, and other modes are delegated to the existing
-ILP64 backend.
-Connection candidates, missing public APIs, and contract differences for all LBT symbols
-are listed in [Full LBT and colmat-rs routine mapping](@ref).
-
-
-## ROOK factor connections (#372)
-
-The 20 symbols for the real SY / complex Hermitian HE `TRF_ROOK`, `TF2_ROOK`, `TRS_ROOK`,
-`TRI_ROOK`, and `SV_ROOK` routines are connected to both integer ABIs.
-They use public native Rook pivoting and conversion of the compact IPIV with two swap
-indices, and verify mutual solve/inverse use with external LAPACK factors.
-The minimum caller WORK and the query result for TRF/SV are 1, and internal scratch is
-allocated separately. Subnormal rows receive a symmetric congruence scaling, and
-subnormal D and right-hand sides receive a per-block common scaling. These also apply to
-the shared ordinary and packed BK adapters.
-This does not imply dedicated Fortran algorithms, identical pivot columns, or equivalent
-performance.
+If validation finds a problem, a BLAS call returns without computing and records the
+argument position, which `colmat_blas_last_error()` reports; see
+[Native control interface](native-abi.md#Diagnostics). LAPACK calls report through `INFO`.

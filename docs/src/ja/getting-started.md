@@ -1,8 +1,8 @@
 # はじめに
 
-[インストール](installation.md)の手順でビルドし、新しい Julia プロセスで例を実行します。
+[インストール](installation.md)の手順でビルドしてから、新しい Julia プロセスを起動します。
 
-## 通常の配列で計算する
+## Colmat を読み込んで計算する
 
 ```jldoctest
 julia> using Colmat, LinearAlgebra
@@ -22,16 +22,10 @@ julia> dot(x, x) == 13.0
 true
 ```
 
-引数と結果には通常の `Matrix` や `Vector` を使います。配列のメモリは Julia が管理します。
-上の 2×2 の例のような小さな行列積には、Julia が専用の計算経路を持っています。
+引数も結果も通常の `Matrix` と `Vector` で、メモリは Julia が管理します。
+Colmat は呼び出しの間だけバッファーを借用します。
 
-## 呼び出し先を確認する
-
-`BLAS.get_config()` で読み込み済みのライブラリを確認できます。
-倍精度の GEMM など、特定のルーチンの呼び出し先を調べる方法は
-[Colmat を読み込むと何が起きるか](manual/loading.md)を参照してください。
-
-## LAPACK を使う演算
+行列分解や求解も同じように使えます。
 
 ```jldoctest
 julia> using Colmat, LinearAlgebra
@@ -43,7 +37,45 @@ true
 
 julia> F = svd(A); F.U * Diagonal(F.S) * F.Vt ≈ A
 true
+
+julia> E = eigen(Symmetric(A)); A * E.vectors ≈ E.vectors * Diagonal(E.values)
+true
 ```
 
-これらの LU と SVD のドライバーは、LAPACK ABI を通じて colmat-rs の分解や求解を呼び出します。
-詳細は[バックエンドとフォールバック](manual/backend.md)を参照してください。
+## Colmat がルーチンを実行していることを確認する
+
+`BLAS.get_config()` は、libblastrampoline（LBT）に登録されているライブラリを一覧表示します。
+LBT は、Julia が BLAS・LAPACK を呼び出すときに経由するライブラリです。
+特定のルーチンを担当するライブラリを調べるには、そのシンボルの転送先を LBT に問い合わせます。
+倍精度の行列積は `dgemm_`、LU 分解は `dgetrf_` です。
+
+```jldoctest
+julia> using Colmat, LinearAlgebra
+
+julia> interface = sizeof(LinearAlgebra.BlasInt) == 8 ? :ilp64 : :lp64;
+
+julia> uses_colmat(symbol) = realpath(BLAS.lbt_find_backing_library(symbol, interface).libname) == realpath(Colmat.backend_library());
+
+julia> uses_colmat("dgemm_"), uses_colmat("dgetrf_")
+(true, true)
+```
+
+通常は Julia の OpenBLAS も一覧に残ります。Colmat が提供しないルーチンを OpenBLAS が実行するためです。
+詳しくは[Colmat を読み込むと何が起きるか](manual/loading.md)で説明します。
+
+## スレッド数を設定する
+
+`LinearAlgebra` の標準の関数を使います。Colmat と、読み込み済みの他のライブラリをまとめて設定します。
+
+```julia
+BLAS.set_num_threads(4)
+```
+
+Colmat がこの値をどう使うかは[スレッド設定](manual/threading.md)で説明します。
+
+## 次に読むページ
+
+- [線型代数ユーザー向けガイド](manual/linear-algebra.md): 計算の種類ごとに、実行するライブラリを示します。
+- [バックエンドとフォールバック](manual/backend.md): Colmat 自身では処理しないルーチンやオプションの
+  扱いを説明します。
+- [公開 API](reference/api.md): 設定用の 4 関数の仕様です。

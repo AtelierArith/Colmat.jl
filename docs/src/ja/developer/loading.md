@@ -1,59 +1,176 @@
 # Colmat を LBT に登録する仕組み
 
-[libblastrampoline](https://github.com/JuliaLinearAlgebra/libblastrampoline)（LBT）は BLAS・LAPACK の
-共通 ABI を公開し、シンボルと整数インターフェースの組み合わせごとに転送先を管理します。
-Julia の `LinearAlgebra` は LBT が公開するシンボルを呼び出します。
-呼び出し元が LBT にリンクしているため、OpenBLAS を使用中の Julia セッションでも、
-必要なルーチンの転送先を実行時に変更できます。
+このページでは、`Colmat.load_backend()` の処理を `src/backend.jl` に沿って順に追います。
+利用者向けの説明は[Colmat を読み込むと何が起きるか](../manual/loading.md)にあります。
 
-## 初期化の順序
+## LBT の概要
 
-1. Julia は `Colmat.__init__()` を実行し、そこから `load_backend()` を呼び出します。
-   Colmat は設定用のロックを取得し、`deps/build.jl` がビルドした `deps/usr/lib` 内の共有ライブラリを
-   初回に開きます。`colmat_blas_abi_version()` の戻り値が `2` であることも確認します。
-2. `_forward_to_colmat` は現在の LBT 設定を読み取ります。特定のオプションで処理を委譲する
-   ルーチンについて、既存の関数ポインターを取得し、Rust の互換層に渡します。すでに Colmat を
-   指す転送先は保存対象から外します。4 型の GEEVX と、選択固有値分解や高度な SVD、Schur 並べ替えなど、
-   `_FALLBACK_GROUPS` の全エントリーについて、ILP64 のフォールバックがそろってから LBT を更新します。
-   LP64 のみのバックエンドではこの条件を満たせません。
-3. `BLAS.lbt_forward` を `clear=false` で 2 回呼び出します。まず接尾辞 `64_` で ILP64 を、
-   次に空の接尾辞で LP64 を登録します。LBT は共有ライブラリに見つかったエントリーの転送先を更新し、
-   それ以外のエントリーには既存の転送先を残します。
-4. 初回は LBT にスレッド設定用の関数を登録する前に現在の BLAS スレッド数を取得し、
-   その値を Colmat に設定します。`load_backend()` の再実行時は Colmat に設定済みの並列幅を使います。
+[libblastrampoline](https://github.com/JuliaLinearAlgebra/libblastrampoline)（LBT）は、
+`LinearAlgebra` が呼ぶ BLAS、LAPACK、CBLAS、LAPACKE のシンボルを公開します。各シンボルの裏には、
+整数インターフェース（LP64 と ILP64）ごとの転送先ポインターがあります。ここで使う関数は、
+Julia から次のように利用できます。
 
-Julia 側の実装は
-[`src/Colmat.jl`](https://github.com/AtelierArith/Colmat.jl/blob/main/src/Colmat.jl) と
-[`src/backend.jl`](https://github.com/AtelierArith/Colmat.jl/blob/main/src/backend.jl) にあります。
-Colmat のロックは自分自身の設定処理を直列化します。LBT の転送テーブルを更新する前に、
-同じプロセス内の BLAS・LAPACK 呼び出しをすべて終えてください。
-
-## LP64 と ILP64 のエントリーポイント
-
-LP64 と ILP64 の違いは、次元、ストライド、ピボット添字など、ルーチンに渡す整数の幅です。
-行列要素の精度に関係なく、LP64 は 32 ビット、ILP64 は 64 ビットの整数を使います。
-たとえば倍精度 GEMM では、Colmat は `dgemm_` と `dgemm_64_` を公開します。
-LBT は末尾のアンダースコアも含む Fortran シンボル `dgemm_` に `64_` を付けます。
-両方の整数 ABI を同時に利用でき、呼び出し元が使うシンボルによって転送テーブルが決まります。
-`LinearAlgebra` は `LinearAlgebra.BlasInt` に対応するテーブルを使います。
-
-`deps/rust/src/abi.rs` のエントリーポイントは、BLAS の呼び出し規約に従って引数を受け取り、
-Rust のカーネルに接続します。GEMM では呼び出しの間だけ呼び出し元のバッファーを借用します。
-ルーチンを変更する際は、両方の整数 ABI について、共有ライブラリの直接呼び出しと LBT 経由の
-呼び出しをそれぞれ検証します。手順は[開発手順](../development.md)を参照してください。
-
-## 既存バックエンドへ処理が渡る二つの経路
-
-| 条件 | 呼び出し経路 |
+| 関数 | 用途 |
 |---|---|
-| Colmat がルーチンを公開していない | LBT が該当ルーチンと整数インターフェースの既存の転送先へ直接渡します。 |
-| ルーチンは Colmat に登録済みで、特定のオプションに別の実装が必要 | LBT は Colmat に転送し、Colmat が保存済みの関数ポインターを呼び出します。 |
+| `BLAS.lbt_forward(path; clear, suffix_hint, verbose)` | `path` のライブラリが公開するすべてのシンボルを、そのライブラリに向ける |
+| `BLAS.lbt_get_config()` | 読み込み済みのライブラリと、転送されているシンボルのスナップショット |
+| `BLAS.lbt_find_backing_library(symbol, interface; config)` | シンボルを現在担当しているライブラリ |
+| `BLAS.lbt_get_forward(symbol, interface)` | シンボルの現在の関数ポインター |
+| `lbt_register_thread_interface(getter, setter)`（C の関数） | LBT が各ライブラリで呼ぶスレッド設定関数の名前 |
 
-たとえば GEEVX は `SENSE=N` と `SENSE=E/V/B` のどちらでも、まず Colmat に入ります。
-`SENSE=N` は Colmat が計算し、条件数の推定は保存済みのバックエンドへ委譲します。
-LP64 の呼び出しで LP64 の実装が保存されていなければ、互換層が整数の引数と出力を変換して
-保存済みの ILP64 の実装を使います。これらの関数ポインターは LBT を更新する前に取得するため、
-フォールバックは Colmat 自身のエントリーを経由せずに呼び出せます。
+## 処理の順序
 
-他のルーチンの例は[バックエンドとフォールバック](../manual/backend.md)、
-検証範囲は[ルーチン対応表と実行の検証記録](../reference/evidence.md)を参照してください。
+`__init__` が `load_backend()` を呼びます。以下の処理はすべて `_configuration_lock` を保持した状態で
+実行します。これは Colmat 自身の設定呼び出しを直列化する `ReentrantLock` です。
+
+### 1. ライブラリを探して開く
+
+`backend_library()` は、パッケージのソースからの相対パス `deps/usr/lib/libcolmat_blas.<dlext>` です。
+ファイルがなければ、`load_backend` は `Pkg.build("Colmat")` の実行を求めるエラーを送出します。
+
+最初の呼び出しでは、`Libdl.dlopen(path, RTLD_LAZY | RTLD_LOCAL)` でライブラリを開き、
+ハンドルを `_handle` に保存します。`RTLD_LOCAL` を指定するので、Colmat のシンボルはグローバルな
+名前空間に入りません。LBT を経由するか、明示的に検索した場合にだけ到達できます。
+
+### 2. アダプターのバージョンを確認する
+
+`colmat_blas_abi_version()` は `2` を返さなければなりません。この番号は、`src/backend.jl` と
+共有ライブラリの間の取り決め（フォールバックのグループの構成など）が変わったときに変更します。
+一致しない場合、ライブラリはパッケージの別のバージョンからビルドされています。
+
+### 3. フォールバックのエントリーポイントを保存する
+
+`_forward_to_colmat` は LBT の設定のスナップショットを 1 つ取り、転送先を変更する*前に*
+ポインターを保存します。後からでは、元の実装に到達できなくなるためです。
+
+**GEEVX**（`_install_geevx_fallbacks!`）。スカラー型（`s`、`d`、`c`、`z`。ID は 0〜3）と
+インターフェースの組ごとに、`?geevx_` の現在の担当が Colmat 以外のライブラリであれば、
+そのポインターを `colmat_lapack_set_expert_fallback(id, bits, pointer)` に渡します。
+`bits` は 32 または 64 です。その後、4 つの型すべてについて
+`colmat_lapack_has_expert_fallback(id, 64)` が真でなければならず、そうでなければエラーを送出します。
+LP64 の元の実装は必須ではありません。ない場合、アダプターは整数を変換して、保存済みの
+ILP64 の実装を呼びます。
+
+**フォールバックグループ**（`_install_fallbacks!`）。`_FALLBACK_GROUPS` には 13 のグループがあります。
+グループの各シンボルについて、ILP64 の現在の担当が Colmat 以外のライブラリであれば、
+そのポインターを `colmat_fallback_set(group, slot, pointer)` に渡します。続いて
+`colmat_fallback_has(group, slot)` が真でなければならず、そうでなければグループ名を含むエラーを送出します。
+
+| グループ | `lib.rs` での名前 | シンボル（特記がなければ 4 つの型） |
+|---|---|---|
+| 0 | `GGEVX` | `ggevx` |
+| 1 | `TRIDIAGONAL` | `steqr`、`sterf`\*、`stevd`\*、`pteqr`、`stedc`、`stevr`\*、`stevx`\*、`stemr` |
+| 2 | `SELFADJOINT_GV` | `sygv`・`hegv`、`sygvd`・`hegvd`、`sygvx`・`hegvx` |
+| 3 | `ADVANCED_SVD` | `gesvdx`、`gesvdq` |
+| 4 | `SELFADJOINT_VX` | `syevx`・`heevx` |
+| 5 | `SELFADJOINT_VR` | `syevr`・`heevr` |
+| 6 | `TRIANGULAR_PRODUCT` | `clauum`、`zlauum`、`clauu2`、`zlauu2` |
+| 7 | `STRUCTURED_EVD` | `sbevx`・`hbevx`、`spevx`・`hpevx` |
+| 8 | `QZ_REORDER` | `tgsen`、`ggesx` |
+| 9 | `STRUCTURED_GV` | `spgv`、`spgvd`、`spgvx`、`sbgst`、`sbgv`、`sbgvd`、`sbgvx` と、対応するエルミート版の `hp…`・`hb…` |
+| 10 | `SCHUR_VECTORS` | `trevc`、`trevc3` |
+| 11 | `BDSDC` | `sbdsdc`、`dbdsdc` |
+| 12 | `SCHUR_EXPERT` | `trsen`、`geesx` |
+
+\* 実数型のみ。
+
+シンボルのスロット ID は、グループの `symbols` タプルを平坦化したときの 0 始まりの位置です。
+グループ番号は `deps/rust/src/lib.rs` の `GROUPS` の添字で、Rust の各アダプターは自分のグループの
+スロット ID を解釈します。この 3 か所は常に一致させておく必要があります。
+
+「Colmat 以外」という条件から、次の 2 つの性質が導かれます。
+
+- Colmat がシンボルを担当している状態で `load_backend()` をもう一度呼んでも、以前に保存した
+  ポインターが保たれます。Colmat が自分自身へのポインターを保存することはありません。
+- その間に別のバックエンドがシンボルを担当するようになっていれば、そのポインターが保存済みのものを
+  置き換えます。以後、委譲したオプションはそのバックエンドで実行されます。
+
+必要なフォールバックがない場合、エラーは `lbt_forward` を呼ぶ前に送出されます。
+このとき LBT の表は変更されていませんが、ライブラリは開いたままで、それまでに埋めたスロットも
+埋まったままです。
+
+### 4. 両方のインターフェースを転送する
+
+```julia
+for suffix in ("64_", "")
+    count = BLAS.lbt_forward(path; clear=false, suffix_hint=suffix, verbose)
+    count > 0 || error(...)
+end
+```
+
+- `clear=false` は、Colmat のライブラリが公開しないすべての項目を残します。完全な BLAS バックエンドなら
+  通常は `clear=true` を使いますが、Colmat は元のバックエンドの項目に依存しているので、使えません。
+- 接尾辞がインターフェースを選びます。LBT は、末尾のアンダースコアを含む Fortran の名前全体の後に
+  接尾辞を付けるので、`dgemm_` の ILP64 のシンボルは `dgemm_64_` です。ILP64 を先に、LP64 を後に登録します。
+- どちらの呼び出しも、少なくとも 1 つのシンボルを転送しなければなりません。期待される数
+  （インターフェースごとに 3,116）は[対応範囲のページ](../reference/coverage.md)の doctest が確認し、
+  `test/lbt_inventory.jl` は記録された登録を実際の表とシンボル単位で照合します。
+
+### 5. スレッド設定関数を接続する
+
+最初の読み込みのときだけ、この時点で `BLAS.get_num_threads()` を読み取ります。転送の後で、
+Colmat のスレッド設定関数を登録する前です。そのため、この値は Colmat より前に読み込まれていた
+ライブラリの設定を反映します。
+
+続いて `lbt_register_thread_interface("colmat_blas_get_num_threads", "colmat_blas_set_num_threads")` が、
+Colmat の取得関数と設定関数の名前を LBT に伝えます。LBT は検索のときにインターフェースの接尾辞を付けるので、
+ライブラリは `colmat_blas_get_num_threads64_` と `colmat_blas_set_num_threads64_` も公開しています。
+
+最後に、保存した値を `colmat_blas_set_num_threads` で適用します。Rust 側の既定の並列幅は 1 なので、
+この手順を省くと、読み込んだばかりの Colmat は逐次で動くことになります。
+
+「最初の読み込み」とは、`load_backend` に入った時点で `_handle` が null だったことを意味します。
+後の呼び出しは並列幅に触れません。これは、ライブラリを開いた後で失敗した最初の試行をやり直す場合にも
+当てはまります。やり直しでは BLAS のスレッド数を引き継がず、開いているライブラリのその時点の並列幅
+（初期値は 1）を保ちます。
+
+## 呼び出しが別のバックエンドに届く 2 つの経路
+
+| 状況 | 経路 |
+|---|---|
+| Colmat がそのルーチンを公開していない | LBT → そのルーチンとインターフェースの元の転送先。Colmat は関与しません。 |
+| Colmat がそのルーチンを公開しており、アダプターがあるオプションのために別の実装を必要とする | LBT → Colmat のアダプター → 保存済みの関数ポインター |
+
+保存済みのポインターは LBT を経由しません。そのルーチンの LBT の項目は、いまや Colmat 自身を
+指しているので、こうする必要があります。
+
+たとえば `geevx` は、`SENSE` の値によらず Colmat に入ります。Colmat は `SENSE='N'` をネイティブに計算し、
+`'E'`、`'V'`、`'B'` では保存済みの実装を呼びます。LP64 の呼び出し元に対して保存済みの LP64 の実装が
+ない場合、アダプターは整数の引数、整数のワークスペース、整数の結果を、保存済みの ILP64 の実装に合わせて
+変換します。整数の結果が呼び出し元の 32 ビット整数に収まらない場合は、`colmat_blas_last_error` 用の
+診断 `-2` を記録します。
+
+## 並行性
+
+`_configuration_lock` が保護するのは、Colmat 自身の状態です。ハンドル、スロットの更新、
+2 回の転送の順序がこれに当たります。LBT の表を他のパッケージから保護するものではなく、
+実行中の数値計算の完了を待つものでもありません。スロットはアトミックなポインターなので、
+並行して動く数値計算は古いポインターか新しいポインターのどちらかを読みます。しかし、
+関連する一連の呼び出し（たとえば分解とそれに続く求解）の途中でバックエンドが切り替わると、
+2 つのライブラリの結果を組み合わせてしまうことがあります。設定の変更は、BLAS・LAPACK の処理が
+動いていないときにだけ行ってください。
+
+## 結果を確認する
+
+```jldoctest
+julia> using Colmat, LinearAlgebra
+
+julia> cfg = BLAS.lbt_get_config();
+
+julia> own = realpath(Colmat.backend_library());
+
+julia> sort([lib.interface for lib in cfg.loaded_libs if realpath(lib.libname) == own])
+2-element Vector{Symbol}:
+ :ilp64
+ :lp64
+
+julia> using Libdl
+
+julia> handle = Libdl.dlopen(Colmat.backend_library());
+
+julia> ccall(Libdl.dlsym(handle, :colmat_blas_abi_version), Cint, ())
+2
+```
+
+`Colmat.load_backend(verbose=true)` は `verbose` を `lbt_forward` に渡します。
+`lbt_forward` は、処理したシンボルを表示します。
