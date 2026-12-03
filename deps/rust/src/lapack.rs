@@ -361,6 +361,50 @@ unsafe fn cholesky_upper_blocked<T: Scalar>(n: usize, a: *mut T, ld: isize, bloc
     })
 }
 
+/// Factor a small real upper triangle in place with rank-one updates. Staging
+/// only the current row makes the trailing column updates contiguous without
+/// copying the caller's triangle into a separate factor buffer.
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx512f,fma")]
+unsafe fn cholesky_small_upper_f64(n: usize, a: *mut f64, ld: isize) -> usize {
+    use core::arch::x86_64::*;
+    let mut row = [0.0; 32];
+    for k in 0..n {
+        let diagonal = a.offset(k as isize * (ld + 1));
+        let pivot = *diagonal;
+        if pivot <= 0.0 || !pivot.is_finite() {
+            return k + 1;
+        }
+        let root = pivot.sqrt();
+        let inverse = root.recip();
+        *diagonal = root;
+        for (j, value) in row.iter_mut().enumerate().take(n).skip(k + 1) {
+            let entry = a.offset(k as isize + j as isize * ld);
+            *value = *entry * inverse;
+            *entry = *value;
+        }
+        for i in (k + 1..n).step_by(8) {
+            let lanes = (n - i).min(8);
+            let row_mask = ((1u16 << lanes) - 1) as u8;
+            let x = _mm512_maskz_loadu_pd(row_mask, row.as_ptr().add(i));
+            let full = (i + 7).min(n);
+            for (j, &value) in row.iter().enumerate().take(full).skip(i) {
+                let mask = ((1u16 << (j + 1 - i)) - 1) as u8;
+                let entry = a.offset(i as isize + j as isize * ld);
+                let y = _mm512_maskz_loadu_pd(mask, entry);
+                let updated = _mm512_fnmadd_pd(x, _mm512_set1_pd(value), y);
+                _mm512_mask_storeu_pd(entry, mask, updated);
+            }
+            for (j, &value) in row.iter().enumerate().take(n).skip(full) {
+                let entry = a.offset(i as isize + j as isize * ld);
+                let y = _mm512_loadu_pd(entry);
+                _mm512_storeu_pd(entry, _mm512_fnmadd_pd(x, _mm512_set1_pd(value), y));
+            }
+        }
+    }
+    0
+}
+
 /// Factor the caller's buffer in place while preserving the triangle LAPACK
 /// does not own. The saved part is reused per calling thread; the UPLO='U' path
 /// factors each diagonal panel in a column-major scratch block and applies the
@@ -370,6 +414,16 @@ pub unsafe fn factor_cholesky<T: Scalar>(u: u8, n: usize, a: *mut T, ld: isize) 
         return 0;
     }
     if u == b'U' {
+        #[cfg(target_arch = "x86_64")]
+        if n <= 32
+            && !T::COMPLEX
+            && core::mem::size_of::<T>() == 8
+            && std::is_x86_feature_detected!("avx512f")
+            && std::is_x86_feature_detected!("fma")
+        {
+            // f64 is the only real Scalar with this element size.
+            return cholesky_small_upper_f64(n, a.cast(), ld);
+        }
         // 256 bytes per panel row: 16 complex or 32 real scalars on AVX2.
         // Measured on the Zen 3 host, 16 is clearly better for c64 and 32 for
         // f64 at n = 96/128; the wider AVX-512 machines get one step more.
@@ -509,10 +563,11 @@ fn svd_native<T: Scalar>(
         }
     };
     let work = crate::threading::real_work(m, n, m.min(n), T::COMPLEX);
-    let limit = if T::COMPLEX {
-        crate::threading::SVD_WORK_COMPLEX
-    } else {
-        crate::threading::SVD_WORK
+    let limit = match (u == 0 && v == 0, T::COMPLEX) {
+        (true, true) => crate::threading::SVD_VALUES_WORK_COMPLEX,
+        (true, false) => crate::threading::SVD_VALUES_WORK,
+        (false, true) => crate::threading::SVD_WORK_COMPLEX,
+        (false, false) => crate::threading::SVD_WORK,
     };
     crate::threading::with_par_if(work, limit, |par| {
         let req = svd_scratch::<T>(m, n, cv(u, m), cv(v, n), par.shape(), Default::default());
