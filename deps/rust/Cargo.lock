@@ -77,7 +77,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "colmat"
-version = "0.34.0"
+version = "0.36.0"
 dependencies = [
  "bytemuck",
  "colmat-traits",
@@ -108,7 +108,7 @@ dependencies = [
 
 [[package]]
 name = "colmat-traits"
-version = "0.25.0"
+version = "0.26.0"
 dependencies = [
  "bytemuck",
  "dyn-stack",
@@ -736,8 +736,7 @@ dependencies = [
 [[package]]
 name = "t4a-gemm"
 version = "0.20.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f59ad637f7982e2197eb1550929b8cdaba0f7f5911af3c2a00ea242918419985"
+source = "git+https://github.com/tensor4all/t4a-gemm.git?rev=bbba8c43f8ac8653f700781b9a18232ee06e7aef#bbba8c43f8ac8653f700781b9a18232ee06e7aef"
 dependencies = [
  "dyn-stack",
  "num-complex",
@@ -756,8 +755,7 @@ dependencies = [
 [[package]]
 name = "t4a-gemm-c32"
 version = "0.20.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2a948134ee5d958a52277201643452742b8d37f608bab1604252121f3d31a081"
+source = "git+https://github.com/tensor4all/t4a-gemm.git?rev=bbba8c43f8ac8653f700781b9a18232ee06e7aef#bbba8c43f8ac8653f700781b9a18232ee06e7aef"
 dependencies = [
  "dyn-stack",
  "num-complex",
@@ -771,8 +769,7 @@ dependencies = [
 [[package]]
 name = "t4a-gemm-c64"
 version = "0.20.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01efdf71d74a61ebdf6199abbdb458d8e2f35c27463ef2d60eabf329ffd214ca"
+source = "git+https://github.com/tensor4all/t4a-gemm.git?rev=bbba8c43f8ac8653f700781b9a18232ee06e7aef#bbba8c43f8ac8653f700781b9a18232ee06e7aef"
 dependencies = [
  "dyn-stack",
  "num-complex",
@@ -786,8 +783,7 @@ dependencies = [
 [[package]]
 name = "t4a-gemm-common"
 version = "0.20.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "51ea83be78d08fc2e0f79e8c9c59b34b2e441c212162929405dbcb53aca525ef"
+source = "git+https://github.com/tensor4all/t4a-gemm.git?rev=bbba8c43f8ac8653f700781b9a18232ee06e7aef#bbba8c43f8ac8653f700781b9a18232ee06e7aef"
 dependencies = [
  "bytemuck",
  "dyn-stack",
@@ -807,8 +803,7 @@ dependencies = [
 [[package]]
 name = "t4a-gemm-f16"
 version = "0.20.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3d804c3cd6c64a7104fca770bbc8a6b1d51d9bba4a4c52ff489b53f6b25c9d6"
+source = "git+https://github.com/tensor4all/t4a-gemm.git?rev=bbba8c43f8ac8653f700781b9a18232ee06e7aef#bbba8c43f8ac8653f700781b9a18232ee06e7aef"
 dependencies = [
  "dyn-stack",
  "half",
@@ -825,8 +820,7 @@ dependencies = [
 [[package]]
 name = "t4a-gemm-f32"
 version = "0.20.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "905030a831256754168b3df6d9f29638fde37f6cce6ba60b47f0437841602217"
+source = "git+https://github.com/tensor4all/t4a-gemm.git?rev=bbba8c43f8ac8653f700781b9a18232ee06e7aef#bbba8c43f8ac8653f700781b9a18232ee06e7aef"
 dependencies = [
  "dyn-stack",
  "num-complex",
@@ -840,8 +834,7 @@ dependencies = [
 [[package]]
 name = "t4a-gemm-f64"
 version = "0.20.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff81c96e4e16a37d797d07a7926274cd24ee12a9efaab9535c65b43a8a9cd97a"
+source = "git+https://github.com/tensor4all/t4a-gemm.git?rev=bbba8c43f8ac8653f700781b9a18232ee06e7aef#bbba8c43f8ac8653f700781b9a18232ee06e7aef"
 dependencies = [
  "dyn-stack",
  "num-complex",
@@ -854,9 +847,9 @@ dependencies = [
 
 [[package]]
 name = "t4a-private-gemm-x86"
-version = "0.1.30"
+version = "0.1.31"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b25dab0c02ddb2068f8caaeeffda5d8399111007d16bbceef0fce215d54cb12"
+checksum = "80bf2f1b88903eb6b3dbb138b6a49d853f60c666e06277d45afa1bda408b1af2"
 dependencies = [
  "crossbeam",
  "defer",
@@ -899,9 +892,9 @@ dependencies = [
 
 [[package]]
 name = "threadteam"
-version = "0.6.0"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fbc7aeede8aadfaf57ce59a69bc0788bc3196f8c17c003d531cc005204fde194"
+checksum = "1569aa460678c61333c4dd8635cfd587e157f3ed461dd491b4223c8da5821a2d"
 dependencies = [
  "libc",
  "loom",
