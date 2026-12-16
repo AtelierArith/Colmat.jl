@@ -142,7 +142,7 @@
       "source": "faer/src/linalg/cholesky/bunch_kaufman/factor.rs",
       "note": "Connects 20 Fortran symbols for real SY / complex HE to both ABIs. Uses public Rook pivoting and converts the two swap indices of each two-column block separately into ROOK IPIV. Verifies bidirectional solve/inverse with external LAPACK factors and reconstruction from element matrices. TRF/SV query and minimum caller work are 1, and internal scratch is natively owned. Symmetric congruence scaling for subnormal rows and common scaling for D/RHS blocks avoid native #212. LAPACKE waits for the shared conversion in #288. No claim of the same algorithm, pivot columns, or performance as the dedicated Fortran routines. Complex symmetric SY has a separate contract.",
       "evidence": {
-        "revision": "103d2788c44a62e71e14eadc497387374508f24a",
+        "revision": "b1c69be4f5cdefbc41d40cdf52483460167834ba",
         "scalars": [
           "s",
           "d",
@@ -314,7 +314,7 @@
       "status": "native",
       "api": "self_adjoint_evd",
       "source": "faer/src/linalg/evd/mod.rs",
-      "note": "Converts UPLO, real eigenvalues, and the workspace. The computation path is not identical across the individual LAPACK drivers"
+      "note": "Converts UPLO, real eigenvalues, and the workspace. The computation path is not identical across the individual LAPACK drivers; the adapter does not yet use the upstream self_adjoint_evd_in_place API (#346)."
     },
     {
       "routines": [
@@ -439,7 +439,7 @@
       "status": "composition",
       "api": "hessenberg_schur_real/cplx / reorder_schur_real/cplx / Householder",
       "source": "faer/src/linalg/evd/mod.rs",
-      "note": "Connects 20 Fortran symbols, four types, and both ABIs. Composes the native Schur factorization of the active block and the basis change, updates the existing Z, and handles the GEES SELECT callback, real conjugate pairs, SDIM, and reordering. HSEQR/LAHQR/LAQR0/LAQR4 share the native path and do not reproduce Netlib's per-entry QR algorithm selection. Allocates internal arrays; on non-convergence, because the public API returns no partial indices, reports the whole active range as non-converged with INFO=IHI."
+      "note": "Connects 20 Fortran symbols, four types, and both ABIs. Composes the native Schur factorization of the active block and the basis change, updates the existing Z, and handles the GEES SELECT callback, real conjugate pairs, SDIM, and reordering. HSEQR/LAHQR/LAQR0/LAQR4 share the native path and do not reproduce Netlib's per-entry QR algorithm selection; the adapter does not yet use the upstream linalg::evd::schur_real/schur_cplx driver (#345). Allocates internal arrays; on non-convergence, because the public API returns no partial indices, reports the whole active range as non-converged with INFO=IHI."
     },
     {
       "routines": [
@@ -751,7 +751,7 @@
       "status": "representation",
       "api": "native column PartialPivLu / rank-one matmul / interval triangular_solve",
       "source": "faer/src/linalg/lu/partial_pivoting/factor.rs",
-      "note": "Connects 32 Fortran symbols to both ABIs. Factors the stored band columns with native LU and preserves LAPACK's interleaved IPIV and fill-in through row exchanges and skew-strided outer-product updates. Converts tridiagonal systems to an O(n) four-row band region and reads/writes DL/D/DU/DU2 and adjacent pivots. Supports N/T/C solves from external factors. GTSV also handles its own DL contract, stopping at the first singular pivot and preserving the partial B and second superdiagonal. No full dense expansion. C ABI is a separate task."
+      "note": "Connects 32 Fortran symbols to both ABIs. Factors the stored band columns with native LU and preserves LAPACK's interleaved IPIV and fill-in through row exchanges and skew-strided outer-product updates. Converts tridiagonal systems to an O(n) four-row band region and reads/writes DL/D/DU/DU2 and adjacent pivots. Supports N/T/C solves from external factors. GTSV also handles its own DL contract, stopping at the first singular pivot and preserving the partial B and second superdiagonal. No full dense expansion; the adapter keeps its existing interval composition rather than the upstream linalg::lu::banded / linalg::lu::tridiagonal APIs (#351). C ABI is a separate task."
     },
     {
       "routines": [
@@ -763,7 +763,7 @@
       "status": "representation",
       "api": "native diagonal Llt / triangular_solve / triangular::matmul",
       "source": "faer/src/linalg/cholesky/llt/factor.rs",
-      "note": "Connects 16 Fortran symbols to both ABIs. Processes only the stored interval with native LLT, triangular solves, and selected-triangle rank updates, without full dense expansion. PBTRF/PBTF2 share the unblocked composition and do not claim a dedicated blocked band kernel. Verifies upper/lower storage, real diagonals, the non-positive-definite INFO, and solves interoperating with external factors. Allocates an O(min(kd,n)) vector snapshot internally. C ABI is a separate task."
+      "note": "Connects 16 Fortran symbols to both ABIs. Processes only the stored interval with native LLT, triangular solves, and selected-triangle rank updates, without full dense expansion. PBTRF/PBTF2 share the unblocked composition and do not use the upstream linalg::cholesky::banded API (#351) or claim a dedicated blocked band kernel. Verifies upper/lower storage, real diagonals, the non-positive-definite INFO, and solves interoperating with external factors. Allocates an O(min(kd,n)) vector snapshot internally. C ABI is a separate task."
     },
     {
       "routines": [
@@ -1192,7 +1192,7 @@
       "status": "composition",
       "api": "QR / LQ / SVD / RZ / triangular solve",
       "source": "faer/src/linalg/solvers.rs",
-      "note": "Connects 28 Fortran symbols, four types, and both ABIs. Full-rank cases use QR/LQ, GELSS/GELSD use the common native SVD, and GELSY/GELSX use fixed-column QR and RZ for a complete orthogonal factorization. The leading-R condition test uses singular values and therefore has a different rounding path from Netlib's incremental estimate. Converts scaling, rank, residuals, and the layout of B, and allocates internal arrays."
+      "note": "Connects 28 Fortran symbols, four types, and both ABIs. Full-rank cases use QR/LQ, GELSS/GELSD use the common native SVD (rather than the upstream linalg::svd::svd_lstsq driver (#347)), and GELSY/GELSX use fixed-column QR and RZ for a complete orthogonal factorization. The leading-R condition test uses singular values and therefore has a different rounding path from Netlib's incremental estimate. Converts scaling, rank, residuals, and the layout of B, and allocates internal arrays."
     },
     {
       "routines": [
@@ -1233,7 +1233,7 @@
       "note": "Connects 28 Fortran symbols to both ABIs. Converts packed/RFP triangular storage into an owned O(n^2) work matrix and uses native LLT and Cholesky solves. The inverse is obtained by solving with an identity matrix natively and restoring the stored triangle. Handles UPLO, real N/T versus complex N/C, odd/even RFP, and folded-block conjugation, without reading the imaginary diagonal. Verifies solve/inverse interoperability with external factors, the non-positive-definite INFO, and empty/zero RHS. Caller storage is not shared with the opposite-triangle scratch of native LLT. C ABI is a separate task."
     }
   ],
-  "assessment_revision": "103d2788c44a62e71e14eadc497387374508f24a",
+  "assessment_revision": "b1c69be4f5cdefbc41d40cdf52483460167834ba",
   "scalar_overrides": [
     {
       "routines": [
@@ -1264,7 +1264,7 @@
       "source": "faer/src/linalg/cholesky/bunch_kaufman/mod.rs",
       "note": "Scope of review: the public Bunch-Kaufman factor/solve has a complex Hermitian LDL^H contract. It differs from the SY/SP family that passes complex symmetric LDL^T and its IPIV/factors. Does not conclude that the same compact factor contract can be obtained from a general LU.",
       "evidence": {
-        "revision": "103d2788c44a62e71e14eadc497387374508f24a",
+        "revision": "b1c69be4f5cdefbc41d40cdf52483460167834ba",
         "scalars": [
           "c",
           "z"

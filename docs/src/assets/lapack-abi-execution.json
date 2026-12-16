@@ -1,6 +1,6 @@
 {
-  "platform": "x86_64-linux-gnu",
-  "native_revision": "103d2788c44a62e71e14eadc497387374508f24a",
+  "platform": "x86_64-apple-darwin24.6.0",
+  "native_revision": "b1c69be4f5cdefbc41d40cdf52483460167834ba",
   "inventory_registration_sha256": "bde69f0a94a168a01db21a5e6db9f1422eac979500a9c59b7d5775d1c4d5f0a2",
   "lapacke_target_symbols": [
     "LAPACKE_cbdsqr",
@@ -1624,8 +1624,8 @@
     "LAPACKE_zupmtr",
     "LAPACKE_zupmtr_work"
   ],
-  "library_sha256": "846456f440d8e06b86a3ba9fba94d41c01c30f92486d93b9be8f0d01ac1b0a95",
-  "julia_version": "1.13.4",
+  "library_sha256": "8e7ef50efee57b32151805b31953dc6f92b228b1d9d4b76b128e166ae96d21a5",
+  "julia_version": "1.13.5",
   "manifest_sha256": "46d95cc2f8724566330d3870a95b68e352f46499de0ac96fdd96a96f4ede7126",
   "ambiguous_shared_entries": [
     "test/band_cholesky.jl:34 [(\"cpbtf2_\", 32, \"dll\"), (\"cpbtrf_\", 32, \"dll\")] widths=Set([32])",
@@ -1702,7 +1702,7 @@
     "test/triangular_lapack.jl:89 [(\"slauu2_\", 64, \"dll\"), (\"slauum_\", 64, \"dll\")] widths=Set([64])"
   ],
   "full_suite_passed": true,
-  "revision": "08f6b7388d12ce0ff554a1df65ec6aa778475737",
+  "revision": "38a910c103f6caadf0f233a1570cd7afcf1427b4",
   "schema_version": 1,
   "cblas_target_symbols": [
     "cblas_caxpby",
@@ -114286,7 +114286,7 @@
     "test/lbt_inventory.jl": "d5b33eb443b68e54a8b13ee0a3b2e2e7cd80874a87f48167b5e4ec37b56fcd1f",
     "deps/rust/src/complete_pivot_lu.rs": "fa6c7812c466c6fde0c09ae5777a43c10d44f0e8e8441f101fb7cd006581113f",
     "deps/rust/src/givens.rs": "32bff96f217143867a12899238cc969399069e3000c862214068d4292f4f223d",
-    "deps/rust/Cargo.toml": "acababdba6e4d7007cd934a69b4c5179399caced0b32d9244c0f027722aa2f02",
+    "deps/rust/Cargo.toml": "8e88d669f3b67e997469ed974276da177bd7ebbb049042758f94c8080dda1708",
     "deps/rust/src/bidiagonal_panel.rs": "18c210c9ca68bb7294d5a2106d91eeae9a761f80fa3341d73793512919643801",
     "test/lapacke_pivoted_qr_abi_worker.c": "a9b75f4d9821e188567278637f78b588e855612db8f8b4c7eb436a41f2ab4347",
     "deps/rust/src/generalized_selfadjoint.rs": "a9982a5e4a3d96ab0cb411ad3e6d6a1013854aa5f728a49252dab6870ec43e7d",
@@ -114331,7 +114331,7 @@
     "test/matrix_norms.jl": "24ac6c2a5eac74eb0c46399cad45cc5161230490cece32c7b8b0f2649807c821",
     "deps/rust/src/lq.rs": "dd4d60222f14f4297999067993631945a099697ef1353096a313eed78c51ca5b",
     "deps/rust/src/band_lu.rs": "f47cafd035ef78f0df2f61bc1f4af082f5b41b34fec54c73e48d6514deb3ce8f",
-    "deps/upstream.toml": "d4a8169ee552741326339f939bbeb76bef98afd41d04520bf65d561bbca146ff",
+    "deps/upstream.toml": "54a8bdf6c06cd9eb6b31dde8af8422e2ad208d50d9e66c75425a0f0690346d1d",
     "deps/rust/src/dense_extensions.rs": "3d94f1b720454c1f07fd301191afb5280c6f9d8b5b6e050533ba3264143cb10d",
     "test/lapacke_matrix_norms_abi_worker.c": "6cae1bdd18b6d263ae705a1b625afd0799cbb7430f995f6b099bfa55da74473c",
     "test/Project.toml": "b28c4564fc05e24635304058fce258199f377d95e42e92f270a1093f1a560d8e",
@@ -114683,7 +114683,7 @@
     "test/lapacke_pentagonal_abi.jl": "9f142b82f9a7d0f963d302e67b32750e92297f9277586c865bd91e2ad189d30a",
     "test/lapacke_q_application_policy.jl": "9bd0379350a3b391c88c5b4880d47fe8c9cd8bea8cc8a8dfbc730f7e532e1250",
     "test/lapacke_selfadjoint_vectors.jl": "bdb1bda81d9246cd8a34991fd10cd41cb03e55fb7c194730da956e16522d77d8",
-    "deps/rust/Cargo.lock": "29c6c44a0ba9e865368d141d54e3f7f6d74e1b1352befd1c6962b24dcb35d72f",
+    "deps/rust/Cargo.lock": "6fa1e7128d6cff833b1d962f7b448058786d8f8d37a152f9228c995fbe4b217a",
     "Project.toml": "c8e3bec9107a96074fb05e31ff5f91bbc4e9ef5db844d4868e0db673b205fcd9",
     "test/cblas_triangular.jl": "460eff558fe6f84ac4c7f7c4fbe9d464d4d47d49670af4dc855f49a0715f7a31",
     "test/lapacke_gehrd.jl": "8597edb82ce0ea03b96b6f4a0b6b606ea09d334173ec1300a89e80834f92b94d",
