@@ -1,6 +1,7 @@
 use colmat::Par;
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use threadteam::ProcBind;
 
 /// Work (real element updates; one complex update counts four) at or below
 /// which the corresponding operation runs on `Par::Seq`.
@@ -179,14 +180,14 @@ pub fn with_par<R>(f: impl FnOnce(Par<'_>) -> R) -> R {
                 .map(|v| v.get())
                 .unwrap_or(n);
             let pin = n < allowed && allowed < n + n / 2;
-            held.1 = threadteam::Pool::builder()
-                .pin_participants(pin)
+            let mut builder = threadteam::Pool::builder()
                 .threads(n)
                 .thread_name(|i| format!("colmat-blas-{i}"))
-                .acquire_timeout(std::time::Duration::from_secs(30))
-                .build()
-                .ok()
-                .and_then(|pool| pool.into_team(n).ok());
+                .acquire_timeout(std::time::Duration::from_secs(30));
+            if !pin {
+                builder = builder.proc_bind(&[ProcBind::Unpinned]);
+            }
+            held.1 = builder.build().ok().and_then(|pool| pool.into_team(n).ok());
         }
         let Some(team) = held.1.as_ref() else {
             return f(Par::Seq);
