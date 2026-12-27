@@ -1,6 +1,6 @@
 {
   "julia": "1.13.5",
-  "revision": "f7509d67959c6583b32e53bff76ade7f1433a009",
+  "revision": "fa6c7ab7f8457c4b8d12056ae8f51ac0b6e22496",
   "repository": "https://github.com/tensor4all/colmat-rs.git",
   "symbols": 5146,
   "interfaces": {
@@ -22,7 +22,7 @@
     "not_catalogued": 2234,
     "direct_call_witness": 2912
   },
-  "execution_source_revision": "8f8f17d9aebd5998169a66d2850ba6e60e3710f4",
+  "execution_source_revision": "f824c49da9a75091f4964a7ec4a55633f1b305d1",
   "independent_algorithm_assessments": {
     "not_assessed": 5146
   }
